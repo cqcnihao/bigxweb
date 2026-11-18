@@ -53,7 +53,7 @@ public class AjCaptchaController {
         return Result.success(captchaService.check(data));
     }
 
-    /** 浏览器指纹：IP（优先 X-Forwarded-For 第一段，由网关注入）+ User-Agent，供限流与防重放识别 */
+    /** 浏览器指纹：IP（取 X-Forwarded-For 末段，与 AuthServiceImpl.resolveClientIp 策略一致）+ User-Agent，供限流与防重放识别 */
     static String getRemoteId(HttpServletRequest request) {
         String xfwd = request.getHeader("X-Forwarded-For");
         String ip = getRemoteIpFromXfwd(xfwd);
@@ -67,7 +67,8 @@ public class AjCaptchaController {
     private static String getRemoteIpFromXfwd(String xfwd) {
         if (StringUtils.isNotBlank(xfwd)) {
             String[] ipList = xfwd.split(",");
-            return StringUtils.trim(ipList[0]);
+            // 取末段：网关会把真实来源追加到 XFF 末尾，首段可被客户端伪造以绕过按 IP 限流
+            return StringUtils.trim(ipList[ipList.length - 1]);
         }
         return null;
     }

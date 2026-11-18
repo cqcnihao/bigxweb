@@ -17,6 +17,7 @@ import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.security.crypto.bcrypt.BCrypt;
 
 import java.time.LocalDateTime;
@@ -77,7 +78,7 @@ class AuthServiceImplTest {
     @Test
     void login_shouldIssueTokenAndReturnProfileWhenCredentialsValid() {
         SysUser user = user(1L, 1, BCrypt.hashpw("secret123", BCrypt.gensalt()));
-        when(valueOps.get(CAPTCHA_KEY + "k1")).thenReturn("abcd");
+        when(redisTemplate.execute(any(DefaultRedisScript.class), anyList())).thenReturn("abcd");
         when(redisTemplate.hasKey(LOGIN_LOCK_PREFIX + "alice")).thenReturn(false);
         when(userMapper.selectByUsernameWithRoles("alice")).thenReturn(user);
         when(userMapper.selectRoleCodesByUserId(1L)).thenReturn(List.of("admin"));
@@ -112,7 +113,7 @@ class AuthServiceImplTest {
     @Test
     void login_shouldFallbackToEmptyListsWhenMapperReturnsNull() {
         SysUser user = user(1L, 1, BCrypt.hashpw("secret123", BCrypt.gensalt()));
-        when(valueOps.get(CAPTCHA_KEY + "k1")).thenReturn("abcd");
+        when(redisTemplate.execute(any(DefaultRedisScript.class), anyList())).thenReturn("abcd");
         when(userMapper.selectByUsernameWithRoles("alice")).thenReturn(user);
         when(userMapper.selectRoleCodesByUserId(1L)).thenReturn(null);
         when(userMapper.selectPermissionCodesByUserId(1L)).thenReturn(null);
@@ -146,7 +147,7 @@ class AuthServiceImplTest {
 
     @Test
     void login_shouldRejectWhenCaptchaMismatchAndInvalidateIt() {
-        when(valueOps.get(CAPTCHA_KEY + "k1")).thenReturn("abcd");
+        when(redisTemplate.execute(any(DefaultRedisScript.class), anyList())).thenReturn("abcd");
         LoginDTO dto = loginDTO("secret123");
         dto.setCaptchaCode("zzzz");
 
@@ -154,13 +155,14 @@ class AuthServiceImplTest {
 
         assertEquals("400", ex.getCode());
         assertEquals("验证码错误或已过期", ex.getMessage());
-        verify(redisTemplate).delete(CAPTCHA_KEY + "k1");
+        // Lua 原子消费：取出即删除，无需单独 delete
+        verify(redisTemplate).execute(any(DefaultRedisScript.class), anyList());
         verifyNoInteractions(userMapper);
     }
 
     @Test
     void login_shouldRejectLockedAccount() {
-        when(valueOps.get(CAPTCHA_KEY + "k1")).thenReturn("abcd");
+        when(redisTemplate.execute(any(DefaultRedisScript.class), anyList())).thenReturn("abcd");
         when(redisTemplate.hasKey(LOGIN_LOCK_PREFIX + "alice")).thenReturn(true);
 
         BusinessException ex = assertThrows(BusinessException.class,
@@ -187,7 +189,7 @@ class AuthServiceImplTest {
     @Test
     void login_shouldRejectDisabledAccount() {
         SysUser user = user(1L, 0, BCrypt.hashpw("secret123", BCrypt.gensalt()));
-        when(valueOps.get(CAPTCHA_KEY + "k1")).thenReturn("abcd");
+        when(redisTemplate.execute(any(DefaultRedisScript.class), anyList())).thenReturn("abcd");
         when(userMapper.selectByUsernameWithRoles("alice")).thenReturn(user);
 
         BusinessException ex = assertThrows(BusinessException.class,
@@ -200,7 +202,7 @@ class AuthServiceImplTest {
     @Test
     void login_shouldCountFailureWhenPasswordWrong() {
         SysUser user = user(1L, 1, BCrypt.hashpw("secret123", BCrypt.gensalt()));
-        when(valueOps.get(CAPTCHA_KEY + "k1")).thenReturn("abcd");
+        when(redisTemplate.execute(any(DefaultRedisScript.class), anyList())).thenReturn("abcd");
         when(userMapper.selectByUsernameWithRoles("alice")).thenReturn(user);
         when(valueOps.increment(LOGIN_FAIL_PREFIX + "alice")).thenReturn(1L);
         when(valueOps.increment(LOGIN_IP_FAIL_PREFIX + "unknown")).thenReturn(1L);
@@ -218,7 +220,7 @@ class AuthServiceImplTest {
     @Test
     void login_shouldLockAccountAfterFiveFailures() {
         SysUser user = user(1L, 1, BCrypt.hashpw("secret123", BCrypt.gensalt()));
-        when(valueOps.get(CAPTCHA_KEY + "k1")).thenReturn("abcd");
+        when(redisTemplate.execute(any(DefaultRedisScript.class), anyList())).thenReturn("abcd");
         when(userMapper.selectByUsernameWithRoles("alice")).thenReturn(user);
         when(valueOps.increment(LOGIN_FAIL_PREFIX + "alice")).thenReturn(5L);
         when(valueOps.increment(LOGIN_IP_FAIL_PREFIX + "unknown")).thenReturn(5L);
@@ -231,7 +233,7 @@ class AuthServiceImplTest {
 
     @Test
     void login_shouldRejectUnknownUserWithoutLeakingExistence() {
-        when(valueOps.get(CAPTCHA_KEY + "k1")).thenReturn("abcd");
+        when(redisTemplate.execute(any(DefaultRedisScript.class), anyList())).thenReturn("abcd");
         when(userMapper.selectByUsernameWithRoles("alice")).thenReturn(null);
         when(valueOps.increment(LOGIN_FAIL_PREFIX + "alice")).thenReturn(1L);
         when(valueOps.increment(LOGIN_IP_FAIL_PREFIX + "unknown")).thenReturn(1L);

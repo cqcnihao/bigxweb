@@ -7,8 +7,10 @@ import lombok.Data;
 
 import java.io.Serial;
 import java.io.Serializable;
-import java.time.LocalDateTime;
 
+/**
+ * 用户-角色关联表 — 严格对齐线上真实库结构（仅 3 列: id / user_id / role_code，无 create_time）。
+ */
 @Data
 @TableName("sys_user_role")
 public class SysUserRole implements Serializable {
@@ -23,6 +25,4 @@ public class SysUserRole implements Serializable {
 
     /** 真实库按 role_code 关联（无 role_id 列） */
     private String roleCode;
-
-    private LocalDateTime createTime;
 }

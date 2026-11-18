@@ -16,7 +16,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.security.crypto.bcrypt.BCrypt;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -89,12 +91,13 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException("429", "登录尝试过于频繁，请稍后再试");
         }
 
-        verifyCaptcha(dto);
-
         String username = dto.getUsername();
+        // 先查账号锁再消费验证码：锁定账号不应白白烧掉一个图形验证码
         if (Boolean.TRUE.equals(redisTemplate.hasKey(LOGIN_LOCK_PREFIX + username))) {
             throw new BusinessException("429", "登录失败次数过多，账号已锁定，请稍后再试");
         }
+
+        verifyCaptcha(dto);
 
         SysUser user = userMapper.selectByUsernameWithRoles(username);
         // 用户不存在与密码错误统一报错并计数，避免暴露账号是否存在
@@ -111,10 +114,11 @@ public class AuthServiceImpl implements AuthService {
         List<String> roles = userMapper.selectRoleCodesByUserId(user.getId());
         List<String> permissions = userMapper.selectPermissionCodesByUserId(user.getId());
 
-        // 只更新 last_login_time 单列，避免整行回写在并发下覆盖其他字段变更
+        // 只更新 last_login_time / last_login_ip 两列，避免整行回写在并发下覆盖其他字段变更
         userMapper.update(null, new LambdaUpdateWrapper<SysUser>()
                 .eq(SysUser::getId, user.getId())
-                .set(SysUser::getLastLoginTime, LocalDateTime.now()));
+                .set(SysUser::getLastLoginTime, LocalDateTime.now())
+                .set(SysUser::getLastLoginIp, ip));
 
         log.info("用户 {} 登录成功", username);
 
@@ -185,14 +189,30 @@ public class AuthServiceImpl implements AuthService {
         }
     }
 
+    /**
+     * 验证码「取出即删除」的原子操作（GETDEL 语义）。
+     * <p>
+     * 不直接用 GETDEL 命令：本地/旧版 Redis（&lt; 6.2）不支持该命令
+     * （实测报 ERR unknown command 'GETDEL'），Lua 脚本 2.6+ 全版本可用且同样原子。
+     */
+    private static final DefaultRedisScript<String> GETDEL_SCRIPT = new DefaultRedisScript<>(
+            "local v = redis.call('get', KEYS[1]) if v then redis.call('del', KEYS[1]) end return v",
+            String.class);
+
     /** 旧字符图验证码校验；无论对错用完即作废，防止同一验证码被暴力复用 */
     private void verifyImageCaptcha(String captchaKey, String captchaCode) {
         if (!StringUtils.hasText(captchaKey) || !StringUtils.hasText(captchaCode)) {
             throw new BusinessException("400", "验证码不能为空");
         }
         String redisKey = CAPTCHA_KEY_PREFIX + captchaKey;
-        String cached = redisTemplate.opsForValue().get(redisKey);
-        redisTemplate.delete(redisKey);
+        // Lua 原子取出并删除：并发登录无法复用同一个验证码（check-then-act 竞态消除）
+        String cached;
+        try {
+            cached = redisTemplate.execute(GETDEL_SCRIPT, List.of(redisKey));
+        } catch (DataAccessException e) {
+            log.warn("Redis 验证码读取失败，按校验失败处理: key={}", redisKey, e);
+            throw new BusinessException("400", "验证码服务暂不可用，请稍后再试");
+        }
         if (cached == null || !cached.equalsIgnoreCase(captchaCode.trim())) {
             throw new BusinessException("400", "验证码错误或已过期");
         }
@@ -200,10 +220,7 @@ public class AuthServiceImpl implements AuthService {
 
     private void recordLoginFail(String username, String ip) {
         String failKey = LOGIN_FAIL_PREFIX + username;
-        Long count = redisTemplate.opsForValue().increment(failKey);
-        if (count != null && count == 1L) {
-            redisTemplate.expire(failKey, lockMinutes, TimeUnit.MINUTES);
-        }
+        Long count = incrementWithTtl(failKey, lockMinutes, TimeUnit.MINUTES);
         if (count != null && count >= maxFailCount) {
             redisTemplate.opsForValue().set(LOGIN_LOCK_PREFIX + username, "1", lockMinutes, TimeUnit.MINUTES);
             redisTemplate.delete(failKey);
@@ -215,18 +232,49 @@ public class AuthServiceImpl implements AuthService {
     /** IP 维度失败计数：不锁具体账号，只限制该来源在窗口期内的登录尝试总量 */
     private void recordIpFail(String ip) {
         String ipKey = LOGIN_IP_FAIL_PREFIX + ip;
-        Long count = redisTemplate.opsForValue().increment(ipKey);
-        if (count != null && count == 1L) {
-            redisTemplate.expire(ipKey, ipFailWindowMinutes, TimeUnit.MINUTES);
-        }
+        Long count = incrementWithTtl(ipKey, ipFailWindowMinutes, TimeUnit.MINUTES);
         if (count != null && count >= maxIpFailCount) {
             log.warn("IP {} 登录失败达到 {} 次，{} 分钟内拒绝其登录请求",
                     ip, maxIpFailCount, ipFailWindowMinutes);
         }
     }
 
+    /**
+     * 原子自增并保证 TTL。
+     * <p>
+     * 修复点①：旧实现「increment 后仅 count==1 才 expire」在 INCR 与 EXPIRE 之间进程崩溃
+     * 会留下无 TTL 的孤儿键，导致限流/锁定键永不过期、IP 被永久拉黑——这里对无 TTL 的键补设。
+     * 修复点③：Redis 不可用时 fail-open（返回 null 放行并告警），把存储故障降级为限流失效，
+     * 而不是让登录接口连锁 500。
+     *
+     * @return 自增后的计数；Redis 异常时返回 null
+     */
+    private Long incrementWithTtl(String key, long ttl, TimeUnit unit) {
+        try {
+            Long count = redisTemplate.opsForValue().increment(key);
+            if (count == null) {
+                return null;
+            }
+            // 首次写入设置窗口；无 TTL 的孤儿键补设过期时间（getExpire 判空防 mock/异常路径拆箱 NPE）
+            Long ttlSeconds = redisTemplate.getExpire(key);
+            if (count == 1L || ttlSeconds == null || ttlSeconds < 0) {
+                redisTemplate.expire(key, ttl, unit);
+            }
+            return count;
+        } catch (DataAccessException e) {
+            log.warn("Redis 计数失败（限流 fail-open 放行）: key={}", key, e);
+            return null;
+        }
+    }
+
     private boolean isIpBlocked(String ip) {
-        String value = redisTemplate.opsForValue().get(LOGIN_IP_FAIL_PREFIX + ip);
+        String value;
+        try {
+            value = redisTemplate.opsForValue().get(LOGIN_IP_FAIL_PREFIX + ip);
+        } catch (DataAccessException e) {
+            log.warn("Redis 读取 IP 封禁状态失败（fail-open 放行）: ip={}", ip, e);
+            return false;
+        }
         if (value == null) {
             return false;
         }
@@ -237,12 +285,9 @@ public class AuthServiceImpl implements AuthService {
         }
     }
 
-    /** 固定窗口限流：首次写入时设置窗口 TTL，超限直接抛出 429 */
+    /** 固定窗口限流：首次写入时设置窗口 TTL，超限直接抛出 429；Redis 异常时 fail-open 放行 */
     private void checkIpRateLimit(String key, int max, long windowMinutes, String message) {
-        Long count = redisTemplate.opsForValue().increment(key);
-        if (count != null && count == 1L) {
-            redisTemplate.expire(key, windowMinutes, TimeUnit.MINUTES);
-        }
+        Long count = incrementWithTtl(key, windowMinutes, TimeUnit.MINUTES);
         if (count != null && count > max) {
             throw new BusinessException("429", message);
         }
@@ -282,7 +327,8 @@ public class AuthServiceImpl implements AuthService {
 
     /** 支持 {bcrypt} 前缀与裸 $2a/$2b/$2y bcrypt 散列（存量库为裸格式）；明文或不识别格式一律判定失败 */
     private boolean verifyPassword(String raw, String stored) {
-        if (stored == null) {
+        // raw 为 null 时 BCrypt.checkpw 会抛 NPE，统一按密码错误处理
+        if (raw == null || stored == null) {
             return false;
         }
         String hash = stored.startsWith("{bcrypt}") ? stored.substring(8) : stored;

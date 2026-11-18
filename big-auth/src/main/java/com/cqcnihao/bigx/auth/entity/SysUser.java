@@ -10,6 +10,9 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
+/**
+ * 系统用户表 — 严格对齐线上真实库结构（15 列，含 dept_id / tenant_id / pwd_expire_time）。
+ */
 @Data
 @TableName("sys_user")
 public class SysUser implements Serializable {
@@ -27,13 +30,23 @@ public class SysUser implements Serializable {
 
     private String nickname;
 
+    private String avatar;
+
     private String email;
 
     private String phone;
 
-    private String avatar;
+    /** 部门ID（预留） */
+    private Long deptId;
 
+    /** 租户ID（预留） */
+    private String tenantId;
+
+    /** 0-禁用 1-启用 */
     private Integer status;
+
+    /** 密码过期时间（预留） */
+    private LocalDateTime pwdExpireTime;
 
     private LocalDateTime lastLoginTime;
 
