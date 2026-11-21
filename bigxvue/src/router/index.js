@@ -1,5 +1,6 @@
 ﻿import { createRouter, createWebHashHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useDictStore } from '@/stores/dict'
 
 const routes = [
   {
@@ -74,6 +75,12 @@ const routes = [
         component: () => import('@/views/auth/LoginLog.vue'),
         meta: { title: '登录日志', icon: 'DocumentChecked', group: '系统管理', permission: 'auth:loginlog:list' }
       },
+      {
+        path: 'auth/dict',
+        name: 'AuthDict',
+        component: () => import('@/views/auth/DictList.vue'),
+        meta: { title: '字典管理', icon: 'Collection', group: '系统管理', permission: 'auth:dict:list' }
+      },
 
       {
         path: 'flow/definition',
@@ -130,6 +137,12 @@ router.beforeEach((to, from, next) => {
     next('/dashboard')
     return
   }
+
+  const dictStore = useDictStore()
+  if (Object.keys(dictStore.items).length === 0) {
+    dictStore.loadAll().catch(() => {})
+  }
+
   next()
 })
 

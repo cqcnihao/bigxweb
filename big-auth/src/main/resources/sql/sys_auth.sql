@@ -238,6 +238,11 @@ INSERT IGNORE INTO `sys_permission` (`perm_code`, `perm_name`, `resource_type`, 
 ('auth:perm:update',  '修改权限',   1, 'auth', 0, 24, 1),
 ('auth:perm:delete',  '删除权限',   1, 'auth', 0, 25, 1),
 ('auth:loginlog:list', '登录日志',  1, 'auth', 0, 26, 1),
+('auth:dict:list',    '字典查询',  1, 'auth', 0, 27, 1),
+('auth:dict:refresh', '字典缓存刷新', 1, 'auth', 0, 28, 1),
+('auth:dict:create',  '新增字典',  1, 'auth', 0, 29, 1),
+('auth:dict:update',  '编辑字典',  1, 'auth', 0, 30, 1),
+('auth:dict:delete',  '删除字典',  1, 'auth', 0, 31, 1),
 -- Auth 模块 - 角色管理
 ('auth:role:list',   '角色列表',   1, 'auth', 0,  5, 1),
 ('auth:role:create', '创建角色',   1, 'auth', 0,  6, 1),
@@ -255,19 +260,19 @@ INSERT IGNORE INTO `sys_permission` (`perm_code`, `perm_name`, `resource_type`, 
 ('auth:dept:delete', '删除部门',   1, 'auth', 0, 17, 1),
 ('auth:tenant:list', '租户列表',   1, 'auth', 0, 18, 1),
 -- Business 模块（编码与 big-business Controller 实际 @SaCheckPermission 严格对齐：
--- BizProductController / BizOrderController / BizInvoiceController，2026-11-19 校准）
-('order:view',     '订单查看',   1, 'business', 0, 20, 1),
-('order:create',   '订单新增',   1, 'business', 0, 21, 1),
-('order:update',   '订单修改',   1, 'business', 0, 22, 1),
-('order:delete',   '订单删除',   1, 'business', 0, 23, 1),
-('product:view',   '产品查看',   1, 'business', 0, 30, 1),
-('product:create', '产品新增',   1, 'business', 0, 31, 1),
-('product:update', '产品修改',   1, 'business', 0, 32, 1),
-('product:delete', '产品删除',   1, 'business', 0, 33, 1),
-('invoice:view',   '发票查看',   1, 'business', 0, 40, 1),
-('invoice:create', '发票新增',   1, 'business', 0, 41, 1),
-('invoice:update', '发票修改',   1, 'business', 0, 42, 1),
-('invoice:delete', '发票删除',   1, 'business', 0, 43, 1);
+-- BizProductController / BizOrderController / BizInvoiceController，2026-11-21 校准）
+('business:order:view',     '订单查看',   1, 'business', 0, 20, 1),
+('business:order:create',   '订单新增',   1, 'business', 0, 21, 1),
+('business:order:update',   '订单修改',   1, 'business', 0, 22, 1),
+('business:order:delete',   '订单删除',   1, 'business', 0, 23, 1),
+('business:product:view',   '产品查看',   1, 'business', 0, 30, 1),
+('business:product:create', '产品新增',   1, 'business', 0, 31, 1),
+('business:product:update', '产品修改',   1, 'business', 0, 32, 1),
+('business:product:delete', '产品删除',   1, 'business', 0, 33, 1),
+('business:invoice:view',   '发票查看',   1, 'business', 0, 40, 1),
+('business:invoice:create', '发票新增',   1, 'business', 0, 41, 1),
+('business:invoice:update', '发票修改',   1, 'business', 0, 42, 1),
+('business:invoice:delete', '发票删除',   1, 'business', 0, 43, 1);
 
 -- admin 拥有全部权限
 INSERT IGNORE INTO `sys_role_permission` (`role_code`, `perm_code`)
@@ -277,7 +282,7 @@ SELECT 'admin', `perm_code` FROM `sys_permission`;
 INSERT IGNORE INTO `sys_role_permission` (`role_code`, `perm_code`)
 SELECT 'manager', `perm_code` FROM `sys_permission`
 WHERE `module` = 'business'
-   OR (`module` = 'auth' AND `perm_code` IN ('auth:user:list', 'auth:role:list', 'auth:perm:list', 'auth:menu:list', 'auth:dept:list'));
+   OR (`module` = 'auth' AND `perm_code` IN ('auth:user:list', 'auth:role:list', 'auth:perm:list', 'auth:menu:list', 'auth:dept:list', 'auth:dict:list', 'auth:dict:create', 'auth:dict:update'));
 
 -- user 只有 business 只读
 INSERT IGNORE INTO `sys_role_permission` (`role_code`, `perm_code`)

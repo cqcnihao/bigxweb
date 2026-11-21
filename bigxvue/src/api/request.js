@@ -49,8 +49,16 @@ function applyAuthHeader(config) {
   return config
 }
 
+function applyLangParam(config) {
+  const lang = localStorage.getItem('lang') || navigator.language || 'zh-CN'
+  if (!config.params) config.params = {}
+  if (!config.params.lang) config.params.lang = lang
+  return config
+}
+
 request.interceptors.request.use(async config => {
   applyAuthHeader(config)
+  applyLangParam(config)
 
   if (isEncryptable(config)) {
     try {
