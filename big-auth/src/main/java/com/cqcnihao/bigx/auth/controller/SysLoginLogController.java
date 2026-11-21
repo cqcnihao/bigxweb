@@ -11,10 +11,15 @@ import com.cqcnihao.bigx.web.common.controller.BaseController;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.MessageSource;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Locale;
+
+import static ch.qos.logback.core.joran.spi.ConsoleTarget.SystemOut;
 
 /**
  * 登录审计日志端点（/auth/loginlog/**）。写侧埋点在 AuthServiceImpl.login（成功/失败均落库），
@@ -29,7 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class SysLoginLogController extends BaseController {
 
     private final LoginLogService loginLogService;
-
+    private final MessageSource messageSource;
     @Operation(summary = "分页查询登录日志", description = "username 模糊、loginStatus 精确可选过滤，按时间倒序")
     @GetMapping("/page")
     @SaCheckPermission("auth:loginlog:list")
@@ -38,6 +43,11 @@ public class SysLoginLogController extends BaseController {
             @RequestParam(defaultValue = "10") long size,
             @RequestParam(required = false) String username,
             @RequestParam(required = false) Integer loginStatus) {
+
+            System.err.println(messageSource.getMessage("dict.loginStatus.success", null, Locale.getDefault()));
+
+            System.err.println(messageSource.getMessage("dict.loginStatus.fail", null, Locale.getDefault()));
+
         return Result.success(loginLogService.page(current, size, username, loginStatus));
     }
 }

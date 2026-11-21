@@ -10,8 +10,10 @@ import com.cqcnihao.bigx.quartz.service.ScheduledTaskService;
 import com.cqcnihao.bigx.web.common.annotation.OperationLog;
 import com.cqcnihao.bigx.web.common.controller.BaseController;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+@Slf4j
 @Tag(name = "定时任务执行日志", description = "定时任务执行审计日志")
 @RestController
 @RequestMapping("/quartz/log")
@@ -35,12 +38,14 @@ public class ExecutionLogController extends BaseController {
     @GetMapping("/page")
     @SaCheckPermission("quartz:job:list")
     public Result<IPage<ExecutionLogVO>> page(
-            @RequestParam(defaultValue = "1") long current,
-            @RequestParam(defaultValue = "10") long size,
-            @RequestParam(required = false) Long taskId,
-            @RequestParam(required = false) Integer status,
-            @RequestParam(required = false) String jobName,
-            @RequestParam(required = false) String triggerType) {
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") long current,
+            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") long size,
+            @Parameter(description = "任务ID") @RequestParam(required = false) Long taskId,
+            @Parameter(description = "状态 1=成功 0=失败") @RequestParam(required = false) Integer status,
+            @Parameter(description = "任务名称（模糊）") @RequestParam(required = false) String jobName,
+            @Parameter(description = "触发方式 定时触发/手动触发") @RequestParam(required = false) String triggerType) {
+        log.info("分页查询执行日志: current={}, size={}, taskId={}, status={}, jobName={}, triggerType={}",
+                current, size, taskId, status, jobName, triggerType);
         return Result.success(taskService.logPage(current, size, taskId, status, jobName, triggerType));
     }
 
@@ -48,7 +53,9 @@ public class ExecutionLogController extends BaseController {
     @DeleteMapping("/batch")
     @SaCheckPermission("quartz:job:delete")
     @OperationLog(module = "定时任务执行日志", operationType = "delete", description = "批量删除执行日志")
-    public Result<Void> deleteBatch(@RequestBody List<Long> ids) {
+    public Result<Void> deleteBatch(
+            @Parameter(description = "日志ID列表") @RequestBody List<Long> ids) {
+        log.info("批量删除执行日志: ids={}", ids);
         taskService.deleteLogs(ids);
         return Result.success();
     }

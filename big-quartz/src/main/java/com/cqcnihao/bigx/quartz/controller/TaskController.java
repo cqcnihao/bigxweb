@@ -11,9 +11,11 @@ import com.cqcnihao.bigx.quartz.service.ScheduledTaskService;
 import com.cqcnihao.bigx.web.common.annotation.OperationLog;
 import com.cqcnihao.bigx.web.common.controller.BaseController;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@Slf4j
 @Tag(name = "定时任务", description = "Quartz 定时任务管理")
 @RestController
 @RequestMapping("/quartz/job")
@@ -38,17 +41,20 @@ public class TaskController extends BaseController {
     @GetMapping("/page")
     @SaCheckPermission("quartz:job:list")
     public Result<IPage<TaskVO>> page(
-            @RequestParam(defaultValue = "1") long current,
-            @RequestParam(defaultValue = "10") long size,
-            @RequestParam(required = false) String jobName,
-            @RequestParam(required = false) Integer status) {
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") long current,
+            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") long size,
+            @Parameter(description = "任务名称（模糊）") @RequestParam(required = false) String jobName,
+            @Parameter(description = "状态 0=暂停 1=运行中") @RequestParam(required = false) Integer status) {
+        log.info("分页查询定时任务: current={}, size={}, jobName={}, status={}", current, size, jobName, status);
         return Result.success(taskService.page(current, size, jobName, status));
     }
 
     @Operation(summary = "根据 ID 查询任务")
     @GetMapping("/{id}")
     @SaCheckPermission("quartz:job:list")
-    public Result<TaskVO> get(@PathVariable Long id) {
+    public Result<TaskVO> get(
+            @Parameter(description = "任务ID") @PathVariable Long id) {
+        log.info("查询定时任务详情: id={}", id);
         return Result.success(taskService.get(id));
     }
 
@@ -57,6 +63,7 @@ public class TaskController extends BaseController {
     @SaCheckPermission("quartz:job:create")
     @OperationLog(module = "定时任务", operationType = "create", description = "新增定时任务")
     public Result<TaskVO> create(@Valid @RequestBody TaskDTO dto) {
+        log.info("新增定时任务: jobName={}, invokeTarget={}", dto.getJobName(), dto.getInvokeTarget());
         return Result.success(taskService.create(dto));
     }
 
@@ -65,6 +72,7 @@ public class TaskController extends BaseController {
     @SaCheckPermission("quartz:job:update")
     @OperationLog(module = "定时任务", operationType = "update", description = "编辑定时任务")
     public Result<TaskVO> update(@Valid @RequestBody TaskDTO dto) {
+        log.info("编辑定时任务: id={}, jobName={}", dto.getId(), dto.getJobName());
         return Result.success(taskService.update(dto));
     }
 
@@ -72,7 +80,9 @@ public class TaskController extends BaseController {
     @DeleteMapping("/{id}")
     @SaCheckPermission("quartz:job:delete")
     @OperationLog(module = "定时任务", operationType = "delete", description = "删除定时任务")
-    public Result<Void> delete(@PathVariable Long id) {
+    public Result<Void> delete(
+            @Parameter(description = "任务ID") @PathVariable Long id) {
+        log.info("删除定时任务: id={}", id);
         taskService.delete(id);
         return Result.success();
     }
@@ -81,7 +91,9 @@ public class TaskController extends BaseController {
     @PostMapping("/{id}/pause")
     @SaCheckPermission("quartz:job:pause")
     @OperationLog(module = "定时任务", operationType = "update", description = "暂停定时任务")
-    public Result<Void> pause(@PathVariable Long id) {
+    public Result<Void> pause(
+            @Parameter(description = "任务ID") @PathVariable Long id) {
+        log.info("暂停定时任务: id={}", id);
         taskService.pause(id);
         return Result.success();
     }
@@ -90,7 +102,9 @@ public class TaskController extends BaseController {
     @PostMapping("/{id}/resume")
     @SaCheckPermission("quartz:job:resume")
     @OperationLog(module = "定时任务", operationType = "update", description = "恢复定时任务")
-    public Result<Void> resume(@PathVariable Long id) {
+    public Result<Void> resume(
+            @Parameter(description = "任务ID") @PathVariable Long id) {
+        log.info("恢复定时任务: id={}", id);
         taskService.resume(id);
         return Result.success();
     }
@@ -99,7 +113,9 @@ public class TaskController extends BaseController {
     @PostMapping("/{id}/trigger")
     @SaCheckPermission("quartz:job:trigger")
     @OperationLog(module = "定时任务", operationType = "other", description = "手动触发定时任务")
-    public Result<Void> trigger(@PathVariable Long id) {
+    public Result<Void> trigger(
+            @Parameter(description = "任务ID") @PathVariable Long id) {
+        log.info("手动触发定时任务: id={}", id);
         taskService.trigger(id);
         return Result.success();
     }
