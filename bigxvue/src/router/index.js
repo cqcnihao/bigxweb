@@ -1,4 +1,4 @@
-﻿import { createRouter, createWebHashHistory } from 'vue-router'
+import { createRouter, createWebHashHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useDictStore } from '@/stores/dict'
 
@@ -106,6 +106,12 @@ const routes = [
         name: 'QuartzJob',
         component: () => import('@/views/quartz/JobList.vue'),
         meta: { title: '定时任务', icon: 'Timer', group: '调度中心', permission: 'quartz:job:list' }
+      },
+      {
+        path: 'quartz/log',
+        name: 'QuartzLog',
+        component: () => import('@/views/quartz/ExecutionLog.vue'),
+        meta: { title: '执行日志', icon: 'DocumentChecked', group: '调度中心', permission: 'quartz:job:list' }
       }
     ]
   },

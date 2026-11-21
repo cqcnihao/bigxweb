@@ -6,12 +6,13 @@
         <el-button v-if="authStore.hasPermission('quartz:job:create')" type="primary" :icon="Plus" @click="openDialog()">新增任务</el-button>
       </div>
     </template>
+
     <el-form :inline="true" :model="queryForm" class="query-form">
       <el-form-item label="名称">
-        <el-input v-model="queryForm.name" clearable />
+        <el-input v-model="queryForm.name" clearable placeholder="任务名称 / 调用目标" />
       </el-form-item>
       <el-form-item label="状态">
-        <el-select v-model="queryForm.status" placeholder="全部" clearable style="width: 160px">
+        <el-select v-model="queryForm.status" placeholder="全部" clearable style="width: 140px">
           <el-option label="运行中" :value="1" />
           <el-option label="已暂停" :value="0" />
         </el-select>
@@ -21,6 +22,7 @@
         <el-button :icon="Refresh" @click="resetQuery">重置</el-button>
       </el-form-item>
     </el-form>
+
     <el-table :data="tableData" v-loading="loading" border stripe>
       <el-table-column prop="id" label="ID" width="70" />
       <el-table-column prop="jobName" label="任务名称" width="160" />
@@ -32,15 +34,23 @@
         <template #default="{ row }"><span class="mono">{{ row.cronExpression }}</span></template>
       </el-table-column>
       <el-table-column prop="misfirePolicy" label="错失策略" width="110" />
-      <el-table-column label="状态" width="100">
+      <el-table-column label="并发" width="80">
         <template #default="{ row }">
-          <el-tag :type="row.status === 1 ? 'success' : 'info'">
+          <el-tag :type="row.concurrent === 1 ? 'warning' : 'success'" size="small">
+            {{ row.concurrent === 1 ? '允许' : '禁止' }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="状态" width="90">
+        <template #default="{ row }">
+          <el-tag :type="row.status === 1 ? 'success' : 'info'" size="small">
             {{ row.status === 1 ? '运行中' : '已暂停' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="lastRunTime" label="上次运行" width="170" />
-      <el-table-column label="操作" width="320" fixed="right">
+      <el-table-column prop="lastRunTime" label="上次执行" width="170" />
+      <el-table-column prop="nextRunTime" label="下次执行" width="170" />
+      <el-table-column label="操作" width="330" fixed="right">
         <template #default="{ row }">
           <el-button v-if="authStore.hasPermission('quartz:job:update')" size="small" type="primary" link :icon="Edit" @click="openDialog(row)">编辑</el-button>
           <el-button v-if="authStore.hasPermission('quartz:job:trigger')" size="small" type="warning" link @click="handleTrigger(row)">立即执行</el-button>
@@ -50,31 +60,35 @@
         </template>
       </el-table-column>
     </el-table>
+
     <el-pagination
       class="pagination"
-      v-model:current-page="queryForm.pageNum"
-      v-model:page-size="queryForm.pageSize"
+      v-model:current-page="queryForm.current"
+      v-model:page-size="queryForm.size"
       :total="total"
+      :page-sizes="[10, 20, 50, 100]"
       layout="total, sizes, prev, pager, next, jumper"
       @size-change="loadData"
       @current-change="loadData"
     />
 
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑定时任务' : '新增定时任务'" width="520px" destroy-on-close>
+    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑定时任务' : '新增定时任务'" width="560px" destroy-on-close>
       <el-form :model="formData" label-width="110px">
-        <el-form-item label="任务名称">
-          <el-input v-model="formData.jobName" />
+        <el-form-item label="任务名称" required>
+          <el-input v-model="formData.jobName" placeholder="如：demoHelloWorld" :disabled="isEdit" />
         </el-form-item>
         <el-form-item label="分组">
           <el-input v-model="formData.jobGroup" placeholder="DEFAULT" />
         </el-form-item>
-        <el-form-item label="调用目标">
-          <el-input v-model="formData.invokeTarget" placeholder="类名#方法名(参数)" />
+        <el-form-item label="调用目标" required>
+          <el-input v-model="formData.invokeTarget" placeholder="beanName#methodName(args)" />
+          <div class="form-tip">示例：demoTaskBean#helloWorld() 或 demoTaskBean#ping("test", 5)</div>
         </el-form-item>
-        <el-form-item label="Cron表达式">
-          <el-input v-model="formData.cronExpression" placeholder="如 0 0/5 * * * ?" />
+        <el-form-item label="Cron表达式" required>
+          <el-input v-model="formData.cronExpression" placeholder="如：0 0/5 * * * ?" />
+          <div class="form-tip">常见：0/10 每10秒 | 0 0/5 每5分 | 0 0 0 每天0点</div>
         </el-form-item>
-        <el-form-item label="错失执行策略">
+        <el-form-item label="错失策略">
           <el-select v-model="formData.misfirePolicy" style="width: 100%">
             <el-option label="立即执行一次" value="立即执行一次" />
             <el-option label="放弃执行" value="放弃执行" />
@@ -83,12 +97,12 @@
         </el-form-item>
         <el-form-item label="并发策略">
           <el-select v-model="formData.concurrent" style="width: 100%">
-            <el-option label="允许并发" :value="1" />
-            <el-option label="禁止并发" :value="0" />
+            <el-option label="允许并发执行" :value="1" />
+            <el-option label="禁止并发（@DisallowConcurrentExecution）" :value="0" />
           </el-select>
         </el-form-item>
         <el-form-item label="状态">
-          <el-switch v-model="formData.status" :active-value="1" :inactive-value="0" />
+          <el-switch v-model="formData.status" :active-value="1" :inactive-value="0" active-text="运行中" inactive-text="暂停" />
         </el-form-item>
         <el-form-item label="备注">
           <el-input v-model="formData.remark" type="textarea" :rows="2" />
@@ -113,7 +127,7 @@ const authStore = useAuthStore()
 const loading = ref(false)
 const tableData = ref([])
 const total = ref(0)
-const queryForm = ref({ pageNum: 1, pageSize: 10, name: '', status: null })
+const queryForm = ref({ current: 1, size: 10, name: '', status: null })
 
 const dialogVisible = ref(false)
 const isEdit = ref(false)
@@ -128,7 +142,7 @@ async function loadData() {
   loading.value = true
   try {
     const res = await getJobPage({
-      current: queryForm.value.pageNum, size: queryForm.value.pageSize,
+      current: queryForm.value.current, size: queryForm.value.size,
       name: queryForm.value.name, status: queryForm.value.status
     })
     const data = res.data || {}
@@ -138,7 +152,7 @@ async function loadData() {
 }
 
 function resetQuery() {
-  queryForm.value = { pageNum: 1, pageSize: 10, name: '', status: null }
+  queryForm.value = { current: 1, size: 10, name: '', status: null }
   loadData()
 }
 
@@ -162,7 +176,7 @@ function openDialog(row) {
 
 async function handleSubmit() {
   if (!formData.value.jobName || !formData.value.invokeTarget || !formData.value.cronExpression) {
-    ElMessage.warning('任务名称、调用目标、Cron 表达式必填')
+    ElMessage.warning('任务名称、调用目标、Cron 表达式必填！')
     return
   }
   submitting.value = true
@@ -199,4 +213,5 @@ onMounted(loadData)
 .query-form { margin-bottom: 16px; }
 .pagination { margin-top: 16px; justify-content: flex-end; display: flex; }
 .mono { font-family: 'Consolas', 'Courier New', monospace; font-size: 12px; color: #409EFF; }
+.form-tip { font-size: 12px; color: #909399; line-height: 1.4; margin-top: 2px; }
 </style>

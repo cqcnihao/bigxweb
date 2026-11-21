@@ -54,6 +54,14 @@ spring:
                 - StripPrefix=1
                 - SignRequest
 
+            - id: big-quartz
+              uri: lb://big-quartz
+              predicates:
+                - Path=/quartz/**
+              filters:
+                - StripPrefix=0
+                - SignRequest
+
 # 与下游 big-web-common GatewayValidationFilter 共享的 HMAC 密钥，生产环境必须走环境变量
 gateway:
   validation:

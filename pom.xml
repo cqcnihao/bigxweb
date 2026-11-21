@@ -575,6 +575,7 @@
         <module>big-gateway</module>
         <module>big-auth</module>
         <module>big-business</module>
+        <module>big-quartz</module>
     </modules>
 
 
