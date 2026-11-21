@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.cqcnihao.bigx.auth.dto.LoginDTO;
 import com.cqcnihao.bigx.auth.dto.LoginVO;
 import com.cqcnihao.bigx.auth.entity.SysUser;
+import com.cqcnihao.bigx.auth.mapper.SysLoginLogMapper;
 import com.cqcnihao.bigx.auth.mapper.SysUserMapper;
 import com.cqcnihao.bigx.core.exception.BusinessException;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
@@ -49,6 +50,7 @@ class AuthServiceImplTest {
     private static final String LOGIN_IP_FAIL_PREFIX = "auth:login:ip:";
 
     private SysUserMapper userMapper;
+    private SysLoginLogMapper loginLogMapper;
     private StringRedisTemplate redisTemplate;
     private ValueOperations<String, String> valueOps;
     private CaptchaService captchaService;
@@ -63,12 +65,14 @@ class AuthServiceImplTest {
     @SuppressWarnings("unchecked")
     void setUp() {
         userMapper = mock(SysUserMapper.class);
+        // 登录审计埋点（旁路写库，测试无需 stub，未打桩时 insert 返回 0）
+        loginLogMapper = mock(SysLoginLogMapper.class);
         redisTemplate = mock(StringRedisTemplate.class);
         valueOps = mock(ValueOperations.class);
         when(redisTemplate.opsForValue()).thenReturn(valueOps);
         // AJ-Captcha 行为验证服务（登录传 captchaVerification 时才会用到，本测试走旧字符图验证码）
         captchaService = mock(CaptchaService.class);
-        authService = new AuthServiceImpl(userMapper, redisTemplate, captchaService);
+        authService = new AuthServiceImpl(userMapper, loginLogMapper, redisTemplate, captchaService);
     }
 
     // ------------------------------------------------------------------

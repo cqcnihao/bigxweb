@@ -8,7 +8,9 @@ import com.anji.captcha.service.CaptchaService;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cqcnihao.bigx.auth.dto.LoginDTO;
 import com.cqcnihao.bigx.auth.dto.LoginVO;
+import com.cqcnihao.bigx.auth.entity.SysLoginLog;
 import com.cqcnihao.bigx.auth.entity.SysUser;
+import com.cqcnihao.bigx.auth.mapper.SysLoginLogMapper;
 import com.cqcnihao.bigx.auth.mapper.SysUserMapper;
 import com.cqcnihao.bigx.auth.service.AuthService;
 import com.cqcnihao.bigx.core.exception.BusinessException;
@@ -64,7 +66,13 @@ public class AuthServiceImpl implements AuthService {
     private static final String CAPTCHA_IP_PREFIX = "auth:captcha:ip:";
     private static final String LOGIN_IP_FAIL_PREFIX = "auth:login:ip:";
 
+    /** 登录审计状态枚举（sys_login_log.login_status）：3-强制退出 / 4-其他异常 为预留值，暂无写入点 */
+    private static final int LOGIN_STATUS_FAIL = 0;
+    private static final int LOGIN_STATUS_SUCCESS = 1;
+    private static final int LOGIN_STATUS_LOGOUT = 2;
+
     private final SysUserMapper userMapper;
+    private final SysLoginLogMapper loginLogMapper;
     private final StringRedisTemplate redisTemplate;
     private final CaptchaService captchaService;
 
@@ -84,9 +92,24 @@ public class AuthServiceImpl implements AuthService {
         return data;
     }
 
+    /**
+     * 登录入口：统一登录审计埋点（成功/失败均落 sys_login_log），
+     * 实际校验链路在 doLogin；审计写入失败不影响登录主流程。
+     */
     @Override
     public LoginVO login(LoginDTO dto) {
         String ip = resolveClientIp();
+        try {
+            LoginVO vo = doLogin(dto, ip);
+            recordLoginLog(vo.getUserId(), dto.getUsername(), LOGIN_STATUS_SUCCESS, null, ip);
+            return vo;
+        } catch (BusinessException e) {
+            recordLoginLog(null, dto.getUsername(), LOGIN_STATUS_FAIL, e.getMessage(), ip);
+            throw e;
+        }
+    }
+
+    private LoginVO doLogin(LoginDTO dto, String ip) {
         if (isIpBlocked(ip)) {
             log.warn("IP {} 登录尝试过于频繁，已临时拒绝", ip);
             throw new BusinessException("429", "登录尝试过于频繁，请稍后再试");
@@ -152,11 +175,60 @@ public class AuthServiceImpl implements AuthService {
         return vo;
     }
 
+    /**
+     * 登录审计埋点：成功/失败均落 sys_login_log（审计旁路，异常只 WARN 不上抛）。
+     * username/failReason/UA 均按表列长度截断，避免插库报错。
+     */
+    private void recordLoginLog(Long userId, String username, int status, String failReason, String ip) {
+        try {
+            SysLoginLog entity = new SysLoginLog();
+            entity.setUserId(userId);
+            entity.setUsername(truncate(username, 64));
+            entity.setLoginStatus(status);
+            entity.setFailReason(truncate(failReason, 256));
+            entity.setLoginIp(ip);
+            // login_location 归属地预留，暂不填
+            entity.setUserAgent(truncate(resolveUserAgent(), 512));
+            entity.setLoginTime(LocalDateTime.now());
+            loginLogMapper.insert(entity);
+        } catch (Exception e) {
+            log.warn("登录日志写入失败（不影响主流程）: {}", e.getMessage());
+        }
+    }
+
+    private String truncate(String value, int max) {
+        if (value == null || value.length() <= max) {
+            return value;
+        }
+        return value.substring(0, max);
+    }
+
+    private String resolveUserAgent() {
+        ServletRequestAttributes attributes =
+                (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+        if (attributes == null) {
+            return null;
+        }
+        return attributes.getRequest().getHeader("User-Agent");
+    }
+
+    /**
+     * 登出：主动登出记录 login_status=2（退出登录）。
+     * 3-强制退出（管理员踢人/会话超时下线）暂无触发点，预留；4-其他异常预留。
+     */
     @Override
     public void logout() {
         long userId = StpUtil.getLoginIdAsLong();
+        // 先取审计字段再销毁会话（logout 后 StpUtil 会话不可用）
+        String username = null;
+        SysUser user = userMapper.selectById(userId);
+        if (user != null) {
+            username = user.getUsername();
+        }
+        String ip = resolveClientIp();
         StpUtil.logout();
         log.info("用户 {} 登出成功", userId);
+        recordLoginLog(userId, username, LOGIN_STATUS_LOGOUT, null, ip);
     }
 
     @Override

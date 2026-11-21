@@ -68,6 +68,12 @@ const routes = [
         component: () => import('@/views/auth/DeptList.vue'),
         meta: { title: '部门管理', icon: 'OfficeBuilding', group: '系统管理', permission: 'auth:dept:list' }
       },
+      {
+        path: 'auth/loginlog',
+        name: 'AuthLoginLog',
+        component: () => import('@/views/auth/LoginLog.vue'),
+        meta: { title: '登录日志', icon: 'DocumentChecked', group: '系统管理', permission: 'auth:loginlog:list' }
+      },
 
       {
         path: 'flow/definition',

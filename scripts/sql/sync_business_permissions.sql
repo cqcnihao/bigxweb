@@ -112,6 +112,15 @@ INSERT IGNORE INTO `sys_role_permission` (`role_code`, `perm_code`)
 SELECT 'manager', `perm_code` FROM `sys_permission`
 WHERE `perm_code` = 'auth:dept:list';
 
+-- 登录审计日志查询权限码（仅 admin，manager 不授审计权限）
+INSERT IGNORE INTO `sys_permission`
+    (`perm_code`, `perm_name`, `resource_type`, `module`, `parent_id`, `sort`, `status`)
+VALUES ('auth:loginlog:list', '登录日志', 1, 'auth', 0, 26, 1);
+
+INSERT IGNORE INTO `sys_role_permission` (`role_code`, `perm_code`)
+SELECT 'admin', `perm_code` FROM `sys_permission`
+WHERE `perm_code` = 'auth:loginlog:list';
+
 -- -------------------------------------------------------------------------
 -- 7. 验证：应返回 12 行，全部 status=1 且 role_code 含 admin
 -- -------------------------------------------------------------------------

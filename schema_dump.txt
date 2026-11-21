@@ -4,8 +4,8 @@
   输出文件: D:\bigxweb\schema_dump.txt
 ============================================================
   数据库: cqc_db
-  表数量: 16
-  表列表: [big_vault_audit_log, big_vault_policy, big_vault_rotation_record, big_vault_rotation_rule, netty_chat_message, operation_log, scheduled_execution_logs, scheduled_tasks, sys_login_log, sys_menu, sys_permission, sys_role, sys_role_menu, sys_role_permission, sys_user, sys_user_role]
+  表数量: 18
+  表列表: [big_vault_audit_log, big_vault_policy, big_vault_rotation_record, big_vault_rotation_rule, netty_chat_message, operation_log, scheduled_execution_logs, scheduled_tasks, sys_dept, sys_login_log, sys_menu, sys_permission, sys_role, sys_role_menu, sys_role_permission, sys_tenant, sys_user, sys_user_role]
 
 ------------------------------------------------------------
   TABLE: big_vault_audit_log
@@ -279,7 +279,7 @@
       KEY `idx_create_time` (`create_time`),
       KEY `idx_module` (`module`),
       KEY `idx_trace_id` (`trace_id`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=58 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='操作日志审计表'
+    ) ENGINE=InnoDB AUTO_INCREMENT=55 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='操作日志审计表'
 
   [COLUMNS]
     Field            sssss
@@ -402,6 +402,48 @@
     2    priority_execution_time_idx  N      execution_time      
 
 ------------------------------------------------------------
+  TABLE: sys_dept
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `sys_dept` (
+      `id` bigint NOT NULL AUTO_INCREMENT,
+      `parent_id` bigint DEFAULT '0' COMMENT '父部门ID，0为顶级',
+      `dept_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '部门名称',
+      `dept_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '部门编码',
+      `leader` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '负责人',
+      `phone` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '联系电话',
+      `email` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '邮箱',
+      `sort` int DEFAULT '0' COMMENT '排序',
+      `status` tinyint DEFAULT '1' COMMENT '0-禁用 1-启用',
+      `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
+      `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `uk_dept_code` (`dept_code`),
+      KEY `idx_parent_id` (`parent_id`)
+    ) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='部门表'
+
+  [COLUMNS]
+    Field                                          sssss
+    id                                             sssss
+    parent_id                                      sssss
+    dept_name                                      sssss
+    dept_code                                      sssss
+    leader                                         sssss
+    phone                                          sssss
+    email                                          sssss
+    sort                                           sssss
+    status                                         sssss
+    create_time                                    sssss
+    update_time                                    sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    uk_dept_code                 Y      dept_code           
+    1    idx_parent_id                N      parent_id           
+
+------------------------------------------------------------
   TABLE: sys_login_log
 ------------------------------------------------------------
   [DDL]
@@ -497,7 +539,7 @@
       `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY (`id`),
       UNIQUE KEY `perm_code` (`perm_code`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=5843 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统权限表'
+    ) ENGINE=InnoDB AUTO_INCREMENT=5860 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统权限表'
 
   [COLUMNS]
     Field              sssss
@@ -588,7 +630,7 @@
       `perm_code` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL,
       PRIMARY KEY (`id`),
       UNIQUE KEY `uk_role_perm` (`role_code`,`perm_code`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=2155 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='角色权限中间表'
+    ) ENGINE=InnoDB AUTO_INCREMENT=2194 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='角色权限中间表'
 
   [COLUMNS]
     Field           sssss
@@ -602,6 +644,46 @@
     1    PRIMARY                      Y      id                  
     1    uk_role_perm                 Y      role_code           
     2    uk_role_perm                 Y      perm_code           
+
+------------------------------------------------------------
+  TABLE: sys_tenant
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `sys_tenant` (
+      `id` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '租户ID（雪花或UUID）',
+      `tenant_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '租户名称',
+      `tenant_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '租户编码',
+      `contact_name` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '联系人',
+      `contact_phone` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '联系电话',
+      `contact_email` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '联系邮箱',
+      `expire_time` datetime DEFAULT NULL COMMENT '租户过期时间',
+      `max_user_count` int DEFAULT NULL COMMENT '最大用户数（NULL=不限）',
+      `status` tinyint DEFAULT '1' COMMENT '0-禁用 1-启用',
+      `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
+      `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `uk_tenant_code` (`tenant_code`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='租户表'
+
+  [COLUMNS]
+    Field                                          sssss
+    id                                             sssss
+    tenant_name                                    sssss
+    tenant_code                                    sssss
+    contact_name                                   sssss
+    contact_phone                                  sssss
+    contact_email                                  sssss
+    expire_time                                    sssss
+    max_user_count                                 sssss
+    status                                         sssss
+    create_time                                    sssss
+    update_time                                    sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    uk_tenant_code               Y      tenant_code         
 
 ------------------------------------------------------------
   TABLE: sys_user
@@ -677,5 +759,5 @@
     2    uk_user_role                 Y      role_code           
 
 ============================================================
-  DONE. 共 16 张表
+  DONE. 共 18 张表
 ============================================================
