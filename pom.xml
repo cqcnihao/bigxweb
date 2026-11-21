@@ -576,6 +576,7 @@
         <module>big-auth</module>
         <module>big-business</module>
         <module>big-quartz</module>
+        <module>big-flow</module>
     </modules>
 
 
