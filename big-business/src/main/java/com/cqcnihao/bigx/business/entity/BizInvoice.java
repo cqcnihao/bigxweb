@@ -51,6 +51,10 @@ public class BizInvoice implements Serializable, Signable {
 
     private String pendingData;
 
+    private Long deptId;
+
+    private String tenantId;
+
     private Long createBy;
 
     private LocalDateTime createTime;

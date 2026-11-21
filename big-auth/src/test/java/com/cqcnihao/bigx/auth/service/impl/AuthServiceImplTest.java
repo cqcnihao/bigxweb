@@ -104,7 +104,7 @@ class AuthServiceImplTest {
         }
 
         // 验证码一次性作废、失败计数清理、最近登录时间刷新
-        verify(redisTemplate).delete(CAPTCHA_KEY + "k1");
+        verify(redisTemplate).execute(any(DefaultRedisScript.class), anyList());
         verify(redisTemplate).delete(LOGIN_FAIL_PREFIX + "alice");
         verify(redisTemplate).delete(LOGIN_LOCK_PREFIX + "alice");
         verify(userMapper).update(isNull(), any());

@@ -25,4 +25,10 @@ public class LoginVO implements Serializable {
     private List<String> permissions;
 
     private Long tokenTimeout;
+
+    private Long deptId;
+
+    private String tenantId;
+
+    private Integer dataScope;
 }

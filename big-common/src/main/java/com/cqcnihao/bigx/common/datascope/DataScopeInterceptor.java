@@ -122,8 +122,12 @@ public class DataScopeInterceptor implements Interceptor {
     }
 
     /**
-     * 构建权限条件表达式；返回 null 表示不限制（ALL 或 admin 非 CUSTOM）。
-     * 未登录或构建异常时返回 1=0，宁可查不到也不越权。
+     * 构建权限条件表达式；返回 null 表示不限制。
+     * <p>
+     * 数据源优先级：① 登录用户的角色 data_scope（从 Session 读，登录时写入）；
+     * ② 注解显式指定的 DataScopeType.CUSTOM / USER_ID 等。
+     * <p>
+     * data_scope 值：1-全部 2-本部门及子部门 3-仅本部门 4-仅本人 5-自定义
      */
     private Expression buildDataScopeCondition(DataScope dataScope) {
         try {
@@ -131,33 +135,70 @@ public class DataScopeInterceptor implements Interceptor {
                 return denyAll();
             }
 
-            DataScopeType type = dataScope.value();
-            if (type != DataScopeType.CUSTOM && StpUtil.hasRole("admin")) {
-                return null;
-            }
-
             Column column = new Column(dataScope.column());
             Long userId = StpUtil.getLoginIdAsLong();
+            Long deptId = getCurrentUserDeptId();
+
+            Integer dataScopeValue = getSessionDataScope();
+            DataScopeType type = dataScope.value();
+
+            if (type == DataScopeType.CUSTOM) {
+                return customCondition(column, userId, deptId);
+            }
+
+            if (dataScopeValue != null) {
+                switch (dataScopeValue) {
+                    case 1 -> { return null; }
+                    case 2 -> { return deptOrSelf(column, deptId, userId); }
+                    case 3 -> { return deptOnly(column, deptId); }
+                    case 4 -> { return selfOnly(column, userId); }
+                    default -> { return deptOrSelf(column, deptId, userId); }
+                }
+            }
+
             switch (type) {
-                case ALL:
-                    return null;
-                case USER_ID:
-                    return new EqualsTo(column, new LongValue(userId));
-                case DEPT_ID:
-                case CUSTOM:
-                default:
-                    Long deptId = getCurrentUserDeptId();
-                    if (deptId == null) {
-                        return new EqualsTo(column, new LongValue(userId));
-                    }
-                    return new OrExpression(
-                            new EqualsTo(column, new LongValue(deptId)),
-                            new EqualsTo(column, new LongValue(userId)));
+                case ALL -> { return null; }
+                case USER_ID -> { return new EqualsTo(column, new LongValue(userId)); }
+                case DEPT_ID -> { return deptOrSelf(column, deptId, userId); }
+                default -> { return deptOrSelf(column, deptId, userId); }
             }
         } catch (Exception e) {
             log.warn("[DataScope] 构建数据权限条件失败: {}", e.getMessage());
             return denyAll();
         }
+    }
+
+    private Integer getSessionDataScope() {
+        try {
+            Object v = StpUtil.getSession().get("dataScope");
+            return v != null ? Integer.parseInt(v.toString()) : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private Expression deptOrSelf(Column column, Long deptId, Long userId) {
+        if (deptId == null) {
+            return selfOnly(column, userId);
+        }
+        return new OrExpression(
+                new EqualsTo(column, new LongValue(deptId)),
+                new EqualsTo(column, new LongValue(userId)));
+    }
+
+    private Expression deptOnly(Column column, Long deptId) {
+        if (deptId == null) {
+            return denyAll();
+        }
+        return new EqualsTo(column, new LongValue(deptId));
+    }
+
+    private Expression selfOnly(Column column, Long userId) {
+        return new EqualsTo(column, new LongValue(userId));
+    }
+
+    private Expression customCondition(Column column, Long userId, Long deptId) {
+        return deptOrSelf(column, deptId, userId);
     }
 
     private Expression denyAll() {

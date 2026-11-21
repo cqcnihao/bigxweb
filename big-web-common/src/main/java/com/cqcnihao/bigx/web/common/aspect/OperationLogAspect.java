@@ -33,10 +33,16 @@ import java.util.Map;
 public class OperationLogAspect {
 
     /** 响应数据最大存储长度（字符），超过则截断 */
-    private static final int MAX_RESPONSE_LENGTH = 2000;
+    private static final int MAX_RESPONSE_LENGTH = 4000;
 
     /** 请求参数最大存储长度（字符） */
-    private static final int MAX_REQUEST_LENGTH = 2000;
+    private static final int MAX_REQUEST_LENGTH = 4000;
+
+    /** 异常信息最大存储长度（字符） — error_message 为 TEXT */
+    private static final int MAX_ERROR_LENGTH = 8000;
+
+    /** 请求头最大存储长度（字符） — request_headers 为 TEXT */
+    private static final int MAX_HEADERS_LENGTH = 2000;
 
     private final OperationLogService operationLogService;
     private final ObjectMapper objectMapper;
@@ -124,7 +130,7 @@ public class OperationLogAspect {
         if (exception != null) {
             entity.setResponseStatus("ERROR");
             entity.setResponseCode("500");
-            entity.setErrorMessage(truncate(exception.getMessage(), 500));
+            entity.setErrorMessage(truncate(exception.getMessage(), MAX_ERROR_LENGTH));
             return;
         }
 
@@ -179,7 +185,7 @@ public class OperationLogAspect {
                 headers.put(name, value);
             }
         }
-        return truncate(toJson(headers), 500);
+        return truncate(toJson(headers), MAX_HEADERS_LENGTH);
     }
 
     // ==================== 参数提取 ====================

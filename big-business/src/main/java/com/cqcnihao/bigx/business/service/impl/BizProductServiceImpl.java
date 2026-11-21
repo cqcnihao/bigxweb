@@ -87,6 +87,7 @@ public class BizProductServiceImpl extends AbstractRepository<BizProductMapper, 
         BeanUtils.copyProperties(dto, product);
         product.setStatus(BizProduct.STATUS_DRAFT_CREATE);
         product.setCreateBy(StpUtil.isLogin() ? StpUtil.getLoginIdAsLong() : null);
+        fillTenantAndDept(product);
         product.setCreateTime(LocalDateTime.now());
         product.setUpdateTime(LocalDateTime.now());
         product.setDeleted(0);
@@ -220,6 +221,20 @@ public class BizProductServiceImpl extends AbstractRepository<BizProductMapper, 
             return objectMapper.readValue(json, ProductDTO.class);
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    private void fillTenantAndDept(BizProduct entity) {
+        try {
+            if (!StpUtil.isLogin()) return;
+            Object deptId = StpUtil.getSession().get("deptId");
+            Object tenantId = StpUtil.getSession().get("tenantId");
+            if (deptId != null) entity.setDeptId(Long.parseLong(deptId.toString()));
+            if (tenantId != null && !tenantId.toString().isBlank()) {
+                entity.setTenantId(tenantId.toString());
+            }
+        } catch (Exception e) {
+            log.warn("fillTenantAndDept failed: {}", e.getMessage());
         }
     }
 }

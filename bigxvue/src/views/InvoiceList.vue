@@ -3,7 +3,7 @@
     <template #header>
       <div class="card-header">
         <span>发票管理</span>
-        <el-button type="primary" :icon="Plus" @click="openDialog()">新增发票</el-button>
+        <el-button v-if="authStore.hasPermission('invoice:create')" type="primary" :icon="Plus" @click="openDialog()">新增发票</el-button>
       </div>
     </template>
     <el-form :inline="true" :model="queryForm" class="query-form">
@@ -54,21 +54,21 @@
       <el-table-column label="操作" width="260" fixed="right">
         <template #default="{ row }">
           <template v-if="row.status === 0">
-            <el-button size="small" type="primary" link :icon="Edit" @click="openDialog(row)">编辑</el-button>
-            <el-button size="small" type="success" link :icon="Check" @click="handleConfirm(row)">确认</el-button>
-            <el-button size="small" type="info" link @click="handleCancel(row)">取消</el-button>
+            <el-button v-if="authStore.hasPermission('invoice:update')" size="small" type="primary" link :icon="Edit" @click="openDialog(row)">编辑</el-button>
+            <el-button v-if="authStore.hasPermission('invoice:update')" size="small" type="success" link :icon="Check" @click="handleConfirm(row)">确认</el-button>
+            <el-button v-if="authStore.hasPermission('invoice:update')" size="small" type="info" link @click="handleCancel(row)">取消</el-button>
           </template>
           <template v-else-if="row.status === 1">
-            <el-button size="small" type="primary" link :icon="Edit" @click="openDialog(row)">编辑</el-button>
-            <el-button size="small" type="danger" link :icon="Delete" @click="handleDelete(row)">删除</el-button>
+            <el-button v-if="authStore.hasPermission('invoice:update')" size="small" type="primary" link :icon="Edit" @click="openDialog(row)">编辑</el-button>
+            <el-button v-if="authStore.hasPermission('invoice:delete')" size="small" type="danger" link :icon="Delete" @click="handleDelete(row)">删除</el-button>
           </template>
           <template v-else-if="row.status === 2">
-            <el-button size="small" type="success" link :icon="Check" @click="handleConfirm(row)">应用修改</el-button>
-            <el-button size="small" type="info" link @click="handleCancel(row)">丢弃修改</el-button>
+            <el-button v-if="authStore.hasPermission('invoice:update')" size="small" type="success" link :icon="Check" @click="handleConfirm(row)">应用修改</el-button>
+            <el-button v-if="authStore.hasPermission('invoice:update')" size="small" type="info" link @click="handleCancel(row)">丢弃修改</el-button>
           </template>
           <template v-else-if="row.status === 3">
-            <el-button size="small" type="danger" link :icon="Delete" @click="handleConfirmDelete(row)">确认删除</el-button>
-            <el-button size="small" type="info" link @click="handleCancel(row)">恢复</el-button>
+            <el-button v-if="authStore.hasPermission('invoice:delete')" size="small" type="danger" link :icon="Delete" @click="handleConfirmDelete(row)">确认删除</el-button>
+            <el-button v-if="authStore.hasPermission('invoice:update')" size="small" type="info" link @click="handleCancel(row)">恢复</el-button>
           </template>
         </template>
       </el-table-column>
@@ -126,8 +126,10 @@
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh, Edit, Delete, Check } from '@element-plus/icons-vue'
+import { useAuthStore } from '@/stores/auth'
 import { getInvoicePage, createInvoice, updateInvoice, deleteInvoice, confirmInvoice, cancelInvoice } from '@/api/invoice'
 
+const authStore = useAuthStore()
 const loading = ref(false)
 const tableData = ref([])
 const total = ref(0)

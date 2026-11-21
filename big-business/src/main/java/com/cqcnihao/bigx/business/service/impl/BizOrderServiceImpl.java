@@ -86,6 +86,7 @@ public class BizOrderServiceImpl extends AbstractRepository<BizOrderMapper, BizO
         BeanUtils.copyProperties(dto, order);
         order.setStatus(BizOrder.STATUS_DRAFT_CREATE);
         order.setCreateBy(StpUtil.isLogin() ? StpUtil.getLoginIdAsLong() : null);
+        fillTenantAndDept(order);
         order.setCreateTime(LocalDateTime.now());
         order.setUpdateTime(LocalDateTime.now());
         order.setDeleted(0);
@@ -208,6 +209,20 @@ public class BizOrderServiceImpl extends AbstractRepository<BizOrderMapper, BizO
             return objectMapper.writeValueAsString(dto);
         } catch (Exception e) {
             throw new BusinessException("500", "snapshot serialize failed");
+        }
+    }
+
+    private void fillTenantAndDept(BizOrder entity) {
+        try {
+            if (!StpUtil.isLogin()) return;
+            Object deptId = StpUtil.getSession().get("deptId");
+            Object tenantId = StpUtil.getSession().get("tenantId");
+            if (deptId != null) entity.setDeptId(Long.parseLong(deptId.toString()));
+            if (tenantId != null && !tenantId.toString().isBlank()) {
+                entity.setTenantId(tenantId.toString());
+            }
+        } catch (Exception e) {
+            log.warn("fillTenantAndDept failed: {}", e.getMessage());
         }
     }
 

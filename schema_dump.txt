@@ -1,0 +1,681 @@
+============================================================
+  连接: jdbc:mysql://127.0.0.1:3306/cqc_db?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+  用户: cqcnihao
+  输出文件: D:\bigxweb\schema_dump.txt
+============================================================
+  数据库: cqc_db
+  表数量: 16
+  表列表: [big_vault_audit_log, big_vault_policy, big_vault_rotation_record, big_vault_rotation_rule, netty_chat_message, operation_log, scheduled_execution_logs, scheduled_tasks, sys_login_log, sys_menu, sys_permission, sys_role, sys_role_menu, sys_role_permission, sys_user, sys_user_role]
+
+------------------------------------------------------------
+  TABLE: big_vault_audit_log
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `big_vault_audit_log` (
+      `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+      `trace_id` varchar(64) DEFAULT NULL COMMENT '链路ID',
+      `operator_id` varchar(64) DEFAULT NULL COMMENT '操作人ID',
+      `operator_name` varchar(128) DEFAULT NULL COMMENT '操作人姓名',
+      `client_ip` varchar(64) DEFAULT NULL COMMENT '客户端IP',
+      `user_agent` varchar(512) DEFAULT NULL COMMENT 'UA',
+      `module` varchar(32) NOT NULL DEFAULT 'vault',
+      `operation` varchar(64) NOT NULL,
+      `resource` varchar(255) DEFAULT NULL,
+      `request_method` varchar(16) DEFAULT NULL,
+      `request_uri` varchar(512) DEFAULT NULL,
+      `request_params` mediumtext COMMENT '请求参数JSON，截断存储',
+      `vault_path` varchar(255) DEFAULT NULL COMMENT '访问的Vault路径',
+      `status` varchar(16) NOT NULL DEFAULT 'SUCCESS',
+      `error_message` varchar(1024) DEFAULT NULL,
+      `duration_ms` bigint DEFAULT NULL,
+      `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (`id`),
+      KEY `idx_operator` (`operator_id`),
+      KEY `idx_operation` (`operation`),
+      KEY `idx_vault_path` (`vault_path`),
+      KEY `idx_create_time` (`create_time`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Vault审计日志'
+
+  [COLUMNS]
+    Field              sssss
+    id                 sssss
+    trace_id           sssss
+    operator_id        sssss
+    operator_name      sssss
+    client_ip          sssss
+    user_agent         sssss
+    module             sssss
+    operation          sssss
+    resource           sssss
+    request_method     sssss
+    request_uri        sssss
+    request_params     sssss
+    vault_path         sssss
+    status             sssss
+    error_message      sssss
+    duration_ms        sssss
+    create_time        sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    idx_operator                 N      operator_id         
+    1    idx_operation                N      operation           
+    1    idx_vault_path               N      vault_path          
+    1    idx_create_time              N      create_time         
+
+------------------------------------------------------------
+  TABLE: big_vault_policy
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `big_vault_policy` (
+      `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+      `policy_name` varchar(64) NOT NULL,
+      `principal_type` varchar(16) NOT NULL DEFAULT 'user' COMMENT 'user/role/app',
+      `principal_id` varchar(64) NOT NULL,
+      `vault_path_pattern` varchar(255) NOT NULL COMMENT 'secret/app/* / transit/keys/*',
+      `capability` varchar(32) NOT NULL COMMENT 'read/create/update/delete/list/admin',
+      `effect` varchar(8) NOT NULL DEFAULT 'allow' COMMENT 'allow/deny',
+      `engine_type` varchar(16) DEFAULT NULL COMMENT 'kv/transit/system',
+      `description` varchar(255) DEFAULT NULL,
+      `enabled` tinyint(1) NOT NULL DEFAULT '1',
+      `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (`id`),
+      KEY `idx_principal` (`principal_type`,`principal_id`),
+      KEY `idx_path_pattern` (`vault_path_pattern`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Vault细粒度权限策略'
+
+  [COLUMNS]
+    Field                                          sssss
+    id                                             sssss
+    policy_name                                    sssss
+    principal_type                                 sssss
+    principal_id                                   sssss
+    vault_path_pattern                             sssss
+    capability                                     sssss
+    effect                                         sssss
+    engine_type                                    sssss
+    description                                    sssss
+    enabled                                        sssss
+    create_time                                    sssss
+    update_time                                    sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    idx_principal                N      principal_type      
+    2    idx_principal                N      principal_id        
+    1    idx_path_pattern             N      vault_path_pattern  
+
+------------------------------------------------------------
+  TABLE: big_vault_rotation_record
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `big_vault_rotation_record` (
+      `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+      `engine_type` varchar(16) NOT NULL,
+      `target_name` varchar(255) NOT NULL,
+      `target_path` varchar(255) DEFAULT NULL,
+      `rotation_type` varchar(16) NOT NULL COMMENT 'auto/manual/alert',
+      `before_version` varchar(32) DEFAULT NULL,
+      `after_version` varchar(32) DEFAULT NULL,
+      `trigger_type` varchar(16) NOT NULL COMMENT 'scheduler/api/manual',
+      `trigger_user_id` varchar(64) DEFAULT NULL,
+      `status` varchar(16) NOT NULL DEFAULT 'SUCCESS',
+      `error_message` varchar(1024) DEFAULT NULL,
+      `duration_ms` bigint DEFAULT NULL,
+      `schedule_time` datetime DEFAULT NULL,
+      `execute_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (`id`),
+      KEY `idx_target` (`engine_type`,`target_name`),
+      KEY `idx_execute_time` (`execute_time`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='密钥轮换记录'
+
+  [COLUMNS]
+    Field              sssss
+    id                 sssss
+    engine_type        sssss
+    target_name        sssss
+    target_path        sssss
+    rotation_type      sssss
+    before_version     sssss
+    after_version      sssss
+    trigger_type       sssss
+    trigger_user_id    sssss
+    status             sssss
+    error_message      sssss
+    duration_ms        sssss
+    schedule_time      sssss
+    execute_time       sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    idx_target                   N      engine_type         
+    2    idx_target                   N      target_name         
+    1    idx_execute_time             N      execute_time        
+
+------------------------------------------------------------
+  TABLE: big_vault_rotation_rule
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `big_vault_rotation_rule` (
+      `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+      `rule_name` varchar(64) NOT NULL,
+      `engine_type` varchar(16) NOT NULL COMMENT 'kv/transit',
+      `target_name_pattern` varchar(255) NOT NULL,
+      `cron_expression` varchar(64) DEFAULT NULL,
+      `rotation_period_hours` int DEFAULT NULL COMMENT '轮换周期(小时)',
+      `advance_alert_days` int DEFAULT '3',
+      `keep_versions` int NOT NULL DEFAULT '10',
+      `callback_url` varchar(512) DEFAULT NULL,
+      `enabled` tinyint(1) NOT NULL DEFAULT '1',
+      `last_rotation_time` datetime DEFAULT NULL,
+      `next_rotation_time` datetime DEFAULT NULL,
+      `description` varchar(255) DEFAULT NULL,
+      `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (`id`),
+      KEY `idx_engine` (`engine_type`),
+      KEY `idx_next` (`next_rotation_time`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='密钥轮换规则'
+
+  [COLUMNS]
+    Field                                          sssss
+    id                                             sssss
+    rule_name                                      sssss
+    engine_type                                    sssss
+    target_name_pattern                            sssss
+    cron_expression                                sssss
+    rotation_period_hours                          sssss
+    advance_alert_days                             sssss
+    keep_versions                                  sssss
+    callback_url                                   sssss
+    enabled                                        sssss
+    last_rotation_time                             sssss
+    next_rotation_time                             sssss
+    description                                    sssss
+    create_time                                    sssss
+    update_time                                    sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    idx_engine                   N      engine_type         
+    1    idx_next                     N      next_rotation_time  
+
+------------------------------------------------------------
+  TABLE: netty_chat_message
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `netty_chat_message` (
+      `id` bigint NOT NULL AUTO_INCREMENT,
+      `room_id` varchar(64) COLLATE utf8mb4_general_ci DEFAULT 'default' COMMENT '房间ID',
+      `from_user_id` varchar(64) COLLATE utf8mb4_general_ci NOT NULL COMMENT '发送者ID',
+      `to_user_id` varchar(64) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT '接收者ID(私聊)',
+      `content` text COLLATE utf8mb4_general_ci NOT NULL COMMENT '消息内容',
+      `message_type` varchar(32) COLLATE utf8mb4_general_ci DEFAULT 'text' COMMENT '消息类型: text/encrypt/system',
+      `algorithm` varchar(16) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT '加密算法: aes/rsa/sm4',
+      `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+      `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除',
+      PRIMARY KEY (`id`),
+      KEY `idx_room_id` (`room_id`),
+      KEY `idx_from_user` (`from_user_id`),
+      KEY `idx_create_time` (`create_time`)
+    ) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Netty聊天消息表'
+
+  [COLUMNS]
+    Field              sssss
+    id                 sssss
+    room_id            sssss
+    from_user_id       sssss
+    to_user_id         sssss
+    content            sssss
+    message_type       sssss
+    algorithm          sssss
+    create_time        sssss
+    deleted            sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    idx_room_id                  N      room_id             
+    1    idx_from_user                N      from_user_id        
+    1    idx_create_time              N      create_time         
+
+------------------------------------------------------------
+  TABLE: operation_log
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `operation_log` (
+      `id` bigint NOT NULL AUTO_INCREMENT,
+      `request_method` varchar(16) DEFAULT NULL COMMENT '请求方法 GET/POST/PUT/DELETE',
+      `request_uri` varchar(512) DEFAULT NULL COMMENT '请求 URI',
+      `client_ip` varchar(64) DEFAULT NULL COMMENT '客户端 IP',
+      `client_id` varchar(128) DEFAULT NULL COMMENT '客户端标识 X-Client-Id',
+      `user_id` varchar(128) DEFAULT NULL COMMENT '用户标识 X-User-Id',
+      `request_params` text COMMENT '请求参数 JSON',
+      `request_headers` varchar(512) DEFAULT NULL COMMENT '请求头摘要 JSON',
+      `response_status` varchar(16) DEFAULT NULL COMMENT '响应状态 SUCCESS/FAIL/ERROR',
+      `response_code` varchar(32) DEFAULT NULL COMMENT '响应码',
+      `response_data` text COMMENT '响应数据 JSON（截断存储）',
+      `error_message` varchar(512) DEFAULT NULL COMMENT '异常信息',
+      `module` varchar(128) DEFAULT NULL COMMENT '所属模块',
+      `operation_type` varchar(32) DEFAULT NULL COMMENT '操作类型 QUERY/CREATE/UPDATE/DELETE',
+      `description` varchar(512) DEFAULT NULL COMMENT '操作描述',
+      `execution_time` bigint DEFAULT NULL COMMENT '执行耗时 (ms)',
+      `trace_id` varchar(128) DEFAULT NULL COMMENT '链路追踪 ID X-Trace-Id',
+      `request_from` varchar(64) DEFAULT NULL COMMENT '请求来源 X-Request-From',
+      `api_version` varchar(32) DEFAULT NULL COMMENT 'API 版本 X-Api-Version',
+      `service_name` varchar(64) DEFAULT NULL COMMENT '服务名称',
+      `create_time` datetime DEFAULT NULL COMMENT '记录创建时间',
+      PRIMARY KEY (`id`),
+      KEY `idx_create_time` (`create_time`),
+      KEY `idx_module` (`module`),
+      KEY `idx_trace_id` (`trace_id`)
+    ) ENGINE=InnoDB AUTO_INCREMENT=58 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='操作日志审计表'
+
+  [COLUMNS]
+    Field            sssss
+    id               sssss
+    request_method   sssss
+    request_uri      sssss
+    client_ip        sssss
+    client_id        sssss
+    user_id          sssss
+    request_params   sssss
+    request_headers  sssss
+    response_status  sssss
+    response_code    sssss
+    response_data    sssss
+    error_message    sssss
+    module           sssss
+    operation_type   sssss
+    description      sssss
+    execution_time   sssss
+    trace_id         sssss
+    request_from     sssss
+    api_version      sssss
+    service_name     sssss
+    create_time      sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    idx_create_time              N      create_time         
+    1    idx_module                   N      module              
+    1    idx_trace_id                 N      trace_id            
+
+------------------------------------------------------------
+  TABLE: scheduled_execution_logs
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `scheduled_execution_logs` (
+      `id` bigint NOT NULL AUTO_INCREMENT,
+      `task_name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `task_instance` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `task_data` mediumtext COLLATE utf8mb4_unicode_ci,
+      `picked_by` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+      `time_started` datetime(6) NOT NULL,
+      `time_finished` datetime(6) NOT NULL,
+      `succeeded` tinyint(1) NOT NULL,
+      `duration_ms` bigint DEFAULT NULL,
+      `exception_class` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+      `exception_message` varchar(1024) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+      `exception_stacktrace` mediumtext COLLATE utf8mb4_unicode_ci,
+      PRIMARY KEY (`id`)
+    ) ENGINE=InnoDB AUTO_INCREMENT=221561023697624065 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+
+  [COLUMNS]
+    Field                 sssss
+    id                    sssss
+    task_name             sssss
+    task_instance         sssss
+    task_data             sssss
+    picked_by             sssss
+    time_started          sssss
+    time_finished         sssss
+    succeeded             sssss
+    duration_ms           sssss
+    exception_class       sssss
+    exception_message     sssss
+    exception_stacktrace  sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+
+------------------------------------------------------------
+  TABLE: scheduled_tasks
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `scheduled_tasks` (
+      `task_name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `task_instance` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `task_data` blob,
+      `execution_time` datetime(6) NOT NULL,
+      `picked` tinyint(1) NOT NULL,
+      `picked_by` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+      `last_success` datetime(6) DEFAULT NULL,
+      `last_failure` datetime(6) DEFAULT NULL,
+      `consecutive_failures` int DEFAULT NULL,
+      `last_heartbeat` datetime(6) DEFAULT NULL,
+      `version` bigint NOT NULL,
+      `priority` smallint DEFAULT NULL,
+      PRIMARY KEY (`task_name`,`task_instance`),
+      KEY `execution_time_idx` (`execution_time`),
+      KEY `last_heartbeat_idx` (`last_heartbeat`),
+      KEY `priority_execution_time_idx` (`priority` DESC,`execution_time`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+
+  [COLUMNS]
+    Field                 sssss
+    task_name             sssss
+    task_instance         sssss
+    task_data             sssss
+    execution_time        sssss
+    picked                sssss
+    picked_by             sssss
+    last_success          sssss
+    last_failure          sssss
+    consecutive_failures  sssss
+    last_heartbeat        sssss
+    version               sssss
+    priority              sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      task_name           
+    2    PRIMARY                      Y      task_instance       
+    1    execution_time_idx           N      execution_time      
+    1    last_heartbeat_idx           N      last_heartbeat      
+    1    priority_execution_time_idx  N      priority            
+    2    priority_execution_time_idx  N      execution_time      
+
+------------------------------------------------------------
+  TABLE: sys_login_log
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `sys_login_log` (
+      `id` bigint NOT NULL AUTO_INCREMENT,
+      `user_id` bigint DEFAULT NULL COMMENT '用户ID',
+      `username` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '登录账号',
+      `login_status` tinyint NOT NULL COMMENT '1-成功 0-失败',
+      `fail_reason` varchar(256) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '失败原因',
+      `login_ip` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '登录IP',
+      `login_location` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'IP归属地（预留）',
+      `user_agent` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '浏览器UA',
+      `login_time` datetime DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (`id`)
+    ) ENGINE=InnoDB AUTO_INCREMENT=93 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='登录审计日志'
+
+  [COLUMNS]
+    Field              sssss
+    id                 sssss
+    user_id            sssss
+    username           sssss
+    login_status       sssss
+    fail_reason        sssss
+    login_ip           sssss
+    login_location     sssss
+    user_agent         sssss
+    login_time         sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+
+------------------------------------------------------------
+  TABLE: sys_menu
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `sys_menu` (
+      `id` bigint NOT NULL AUTO_INCREMENT,
+      `parent_id` bigint DEFAULT '0' COMMENT '父菜单ID，0为顶级',
+      `menu_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '菜单显示名',
+      `menu_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '菜单编码',
+      `path` varchar(256) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '前端路由路径',
+      `component` varchar(256) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '前端组件路径',
+      `icon` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '菜单图标',
+      `menu_type` tinyint DEFAULT '1' COMMENT '1-目录 2-菜单 3-按钮',
+      `sort` int DEFAULT '0' COMMENT '排序',
+      `visible` tinyint DEFAULT '1' COMMENT '0-隐藏 1-显示',
+      `status` tinyint DEFAULT '1' COMMENT '0-禁用 1-启用',
+      `perms` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '按钮关联的权限编码（resource_type=3时使用）',
+      `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
+      `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `menu_code` (`menu_code`)
+    ) ENGINE=InnoDB AUTO_INCREMENT=56 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统菜单表'
+
+  [COLUMNS]
+    Field                                          sssss
+    id                                             sssss
+    parent_id                                      sssss
+    menu_name                                      sssss
+    menu_code                                      sssss
+    path                                           sssss
+    component                                      sssss
+    icon                                           sssss
+    menu_type                                      sssss
+    sort                                           sssss
+    visible                                        sssss
+    status                                         sssss
+    perms                                          sssss
+    create_time                                    sssss
+    update_time                                    sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    menu_code                    Y      menu_code           
+
+------------------------------------------------------------
+  TABLE: sys_permission
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `sys_permission` (
+      `id` bigint NOT NULL AUTO_INCREMENT,
+      `perm_code` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '权限编码，与 Controller @SaCheckPermission 严格对齐',
+      `perm_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '权限显示名',
+      `resource_type` tinyint DEFAULT '1' COMMENT '1-API权限 2-菜单权限 3-按钮权限',
+      `module` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '所属模块: auth/flow/vault/quartz/...',
+      `parent_id` bigint DEFAULT '0' COMMENT '父权限ID（树形，预留）',
+      `sort` int DEFAULT '0',
+      `status` tinyint DEFAULT '1' COMMENT '0-禁用 1-启用',
+      `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `perm_code` (`perm_code`)
+    ) ENGINE=InnoDB AUTO_INCREMENT=5843 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统权限表'
+
+  [COLUMNS]
+    Field              sssss
+    id                 sssss
+    perm_code          sssss
+    perm_name          sssss
+    resource_type      sssss
+    module             sssss
+    parent_id          sssss
+    sort               sssss
+    status             sssss
+    create_time        sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    perm_code                    Y      perm_code           
+
+------------------------------------------------------------
+  TABLE: sys_role
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `sys_role` (
+      `id` bigint NOT NULL AUTO_INCREMENT,
+      `role_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '角色编码',
+      `role_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '角色显示名',
+      `description` varchar(256) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+      `sort` int DEFAULT '0',
+      `data_scope` tinyint DEFAULT '1' COMMENT '1-全部 2-本部门 3-本人（预留）',
+      `status` tinyint DEFAULT '1' COMMENT '0-禁用 1-启用',
+      `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
+      `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `role_code` (`role_code`)
+    ) ENGINE=InnoDB AUTO_INCREMENT=225 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统角色表'
+
+  [COLUMNS]
+    Field                                          sssss
+    id                                             sssss
+    role_code                                      sssss
+    role_name                                      sssss
+    description                                    sssss
+    sort                                           sssss
+    data_scope                                     sssss
+    status                                         sssss
+    create_time                                    sssss
+    update_time                                    sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    role_code                    Y      role_code           
+
+------------------------------------------------------------
+  TABLE: sys_role_menu
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `sys_role_menu` (
+      `id` bigint NOT NULL AUTO_INCREMENT,
+      `role_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `menu_id` bigint NOT NULL,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `uk_role_menu` (`role_code`,`menu_id`)
+    ) ENGINE=InnoDB AUTO_INCREMENT=93 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='角色菜单中间表'
+
+  [COLUMNS]
+    Field           sssss
+    id              sssss
+    role_code       sssss
+    menu_id         sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    uk_role_menu                 Y      role_code           
+    2    uk_role_menu                 Y      menu_id             
+
+------------------------------------------------------------
+  TABLE: sys_role_permission
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `sys_role_permission` (
+      `id` bigint NOT NULL AUTO_INCREMENT,
+      `role_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `perm_code` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `uk_role_perm` (`role_code`,`perm_code`)
+    ) ENGINE=InnoDB AUTO_INCREMENT=2155 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='角色权限中间表'
+
+  [COLUMNS]
+    Field           sssss
+    id              sssss
+    role_code       sssss
+    perm_code       sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    uk_role_perm                 Y      role_code           
+    2    uk_role_perm                 Y      perm_code           
+
+------------------------------------------------------------
+  TABLE: sys_user
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `sys_user` (
+      `id` bigint NOT NULL AUTO_INCREMENT,
+      `username` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '登录账号',
+      `password` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'BCrypt 加密',
+      `nickname` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '显示昵称',
+      `avatar` varchar(256) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '头像URL',
+      `email` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '邮箱',
+      `phone` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '手机号',
+      `dept_id` bigint DEFAULT NULL COMMENT '部门ID（预留）',
+      `tenant_id` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '租户ID（预留）',
+      `status` tinyint DEFAULT '1' COMMENT '0-禁用 1-启用',
+      `pwd_expire_time` datetime DEFAULT NULL COMMENT '密码过期时间（预留）',
+      `last_login_time` datetime DEFAULT NULL COMMENT '最后登录时间',
+      `last_login_ip` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '最后登录IP',
+      `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
+      `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `username` (`username`)
+    ) ENGINE=InnoDB AUTO_INCREMENT=63 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统用户表'
+
+  [COLUMNS]
+    Field                                          sssss
+    id                                             sssss
+    username                                       sssss
+    password                                       sssss
+    nickname                                       sssss
+    avatar                                         sssss
+    email                                          sssss
+    phone                                          sssss
+    dept_id                                        sssss
+    tenant_id                                      sssss
+    status                                         sssss
+    pwd_expire_time                                sssss
+    last_login_time                                sssss
+    last_login_ip                                  sssss
+    create_time                                    sssss
+    update_time                                    sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    username                     Y      username            
+
+------------------------------------------------------------
+  TABLE: sys_user_role
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `sys_user_role` (
+      `id` bigint NOT NULL AUTO_INCREMENT,
+      `user_id` bigint NOT NULL,
+      `role_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `uk_user_role` (`user_id`,`role_code`)
+    ) ENGINE=InnoDB AUTO_INCREMENT=63 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户角色中间表'
+
+  [COLUMNS]
+    Field           sssss
+    id              sssss
+    user_id         sssss
+    role_code       sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    uk_user_role                 Y      user_id             
+    2    uk_user_role                 Y      role_code           
+
+============================================================
+  DONE. 共 16 张表
+============================================================

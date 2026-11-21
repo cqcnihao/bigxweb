@@ -1,0 +1,258 @@
+package com.cqcnihao.bigx.auth.service.impl;
+
+import cn.dev33.satoken.stp.StpUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.cqcnihao.bigx.auth.dto.UserDTO;
+import com.cqcnihao.bigx.auth.dto.UserVO;
+import com.cqcnihao.bigx.auth.entity.SysRole;
+import com.cqcnihao.bigx.auth.entity.SysUser;
+import com.cqcnihao.bigx.auth.entity.SysUserRole;
+import com.cqcnihao.bigx.auth.mapper.SysRoleMapper;
+import com.cqcnihao.bigx.auth.mapper.SysUserMapper;
+import com.cqcnihao.bigx.auth.mapper.SysUserRoleMapper;
+import com.cqcnihao.bigx.auth.service.UserService;
+import com.cqcnihao.bigx.core.exception.BusinessException;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.crypto.bcrypt.BCrypt;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * 用户管理实现。
+ * <p>
+ * 关键约束（真实库结构决定）：
+ * <ul>
+ *   <li>sys_user_role 以 role_code 关联（无 role_id 列），前端穿梭框提交 roleIds，
+ *       落库前做 sys_role.id → role_code 映射，回显时做反向映射；</li>
+ *   <li>密码 BCrypt 存储，任何接口不回传；</li>
+ *   <li>内置 admin（id=1）不可删除、admin 角色不可摘除。</li>
+ * </ul>
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class UserServiceImpl implements UserService {
+
+    /** 初始密码（重置密码用），与 admin 种子数据一致 */
+    private static final String DEFAULT_PASSWORD = "admin123";
+
+    /** 内置超级管理员用户 ID */
+    private static final long ADMIN_USER_ID = 1L;
+
+    /** 内置超级管理员角色编码 */
+    private static final String ADMIN_ROLE_CODE = "admin";
+
+    private final SysUserMapper userMapper;
+    private final SysRoleMapper roleMapper;
+    private final SysUserRoleMapper userRoleMapper;
+
+    @Override
+    public IPage<UserVO> page(long current, long size, String keyword) {
+        Page<SysUser> page = userMapper.selectPage(new Page<>(current, size),
+                new LambdaQueryWrapper<SysUser>()
+                        .and(StringUtils.hasText(keyword), w -> w
+                                .like(SysUser::getUsername, keyword)
+                                .or()
+                                .like(SysUser::getNickname, keyword))
+                        .orderByAsc(SysUser::getId));
+        List<UserVO> vos = page.getRecords().stream().map(this::toVO).toList();
+        Map<Long, List<Long>> roleMap = loadRoleIdsByUserIds(
+                vos.stream().map(UserVO::getUserId).toList());
+        vos.forEach(vo -> vo.setRoleIds(roleMap.getOrDefault(vo.getUserId(), List.of())));
+        Page<UserVO> result = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
+        result.setRecords(vos);
+        return result;
+    }
+
+    @Override
+    public UserVO getById(Long id) {
+        SysUser user = userMapper.selectById(id);
+        if (user == null) {
+            throw new BusinessException("404", "用户不存在");
+        }
+        return attachRoleIds(toVO(user));
+    }
+
+    @Override
+    public UserVO create(UserDTO dto) {
+        Long count = userMapper.selectCount(
+                new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, dto.getUsername()));
+        if (count != null && count > 0) {
+            throw new BusinessException("400", "用户名已存在");
+        }
+        if (!StringUtils.hasText(dto.getPassword())) {
+            throw new BusinessException("400", "初始密码不能为空");
+        }
+        SysUser user = new SysUser();
+        user.setUsername(dto.getUsername());
+        user.setNickname(dto.getNickname());
+        user.setPassword(BCrypt.hashpw(dto.getPassword(), BCrypt.gensalt()));
+        user.setEmail(dto.getEmail());
+        user.setPhone(dto.getPhone());
+        user.setDeptId(dto.getDeptId());
+        user.setStatus(dto.getStatus() == null ? 1 : dto.getStatus());
+        // 单租户阶段固定默认租户（sys_tenant 种子数据 id=default）
+        user.setTenantId("default");
+        userMapper.insert(user);
+        log.info("新增用户 {} (id={})", user.getUsername(), user.getId());
+        return toVO(user);
+    }
+
+    @Override
+    public UserVO update(UserDTO dto) {
+        if (dto.getUserId() == null) {
+            throw new BusinessException("400", "userId 不能为空");
+        }
+        SysUser user = userMapper.selectById(dto.getUserId());
+        if (user == null) {
+            throw new BusinessException("404", "用户不存在");
+        }
+        // username 不可修改（前端编辑态已禁用，后端双保险忽略该字段）
+        if (StringUtils.hasText(dto.getNickname())) {
+            user.setNickname(dto.getNickname());
+        }
+        if (StringUtils.hasText(dto.getPassword())) {
+            user.setPassword(BCrypt.hashpw(dto.getPassword(), BCrypt.gensalt()));
+        }
+        user.setEmail(dto.getEmail());
+        user.setPhone(dto.getPhone());
+        user.setDeptId(dto.getDeptId());
+        if (dto.getStatus() != null) {
+            user.setStatus(dto.getStatus());
+        }
+        userMapper.updateById(user);
+        log.info("编辑用户 {} (id={})", user.getUsername(), user.getId());
+        return attachRoleIds(toVO(user));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void delete(Long id) {
+        if (id == null) {
+            throw new BusinessException("400", "userId 不能为空");
+        }
+        if (id == ADMIN_USER_ID) {
+            throw new BusinessException("403", "内置管理员不允许删除");
+        }
+        if (id == StpUtil.getLoginIdAsLong()) {
+            throw new BusinessException("403", "不能删除当前登录账号");
+        }
+        if (userMapper.selectById(id) == null) {
+            throw new BusinessException("404", "用户不存在");
+        }
+        userMapper.deleteById(id);
+        userRoleMapper.delete(new LambdaQueryWrapper<SysUserRole>().eq(SysUserRole::getUserId, id));
+        log.info("删除用户 id={}", id);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void assignRoles(Long userId, List<Long> roleIds) {
+        if (userId == null) {
+            throw new BusinessException("400", "userId 不能为空");
+        }
+        if (userMapper.selectById(userId) == null) {
+            throw new BusinessException("404", "用户不存在");
+        }
+        Set<Long> wantedIds = roleIds == null ? Set.of()
+                : new HashSet<>(roleIds.stream().filter(Objects::nonNull).toList());
+        List<SysRole> roles = wantedIds.isEmpty() ? List.of()
+                : roleMapper.selectList(new LambdaQueryWrapper<SysRole>()
+                        .in(SysRole::getId, wantedIds)
+                        .eq(SysRole::getStatus, 1));
+        if (roles.size() != wantedIds.size()) {
+            throw new BusinessException("400", "包含不存在或已禁用的角色");
+        }
+        Set<String> roleCodes = roles.stream().map(SysRole::getRoleCode).collect(Collectors.toSet());
+        // 保护：内置 admin 的 admin 角色不可摘除（防止误操作导致系统失去管理员）
+        if (userId == ADMIN_USER_ID) {
+            roleCodes.add(ADMIN_ROLE_CODE);
+        }
+        // 全量覆盖式分配
+        userRoleMapper.delete(new LambdaQueryWrapper<SysUserRole>().eq(SysUserRole::getUserId, userId));
+        for (String roleCode : roleCodes) {
+            SysUserRole ur = new SysUserRole();
+            ur.setUserId(userId);
+            ur.setRoleCode(roleCode);
+            userRoleMapper.insert(ur);
+        }
+        log.info("用户 id={} 分配角色: {}", userId, roleCodes);
+    }
+
+    @Override
+    public void resetPassword(Long userId) {
+        if (userId == null) {
+            throw new BusinessException("400", "userId 不能为空");
+        }
+        SysUser user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException("404", "用户不存在");
+        }
+        user.setPassword(BCrypt.hashpw(DEFAULT_PASSWORD, BCrypt.gensalt()));
+        userMapper.updateById(user);
+        log.warn("用户 {} (id={}) 密码已被重置为初始密码", user.getUsername(), userId);
+    }
+
+    // ------------------------------------------------------------------
+    // 内部方法
+    // ------------------------------------------------------------------
+
+    private UserVO toVO(SysUser user) {
+        UserVO vo = new UserVO();
+        vo.setUserId(user.getId());
+        vo.setUsername(user.getUsername());
+        vo.setNickname(user.getNickname());
+        vo.setEmail(user.getEmail());
+        vo.setPhone(user.getPhone());
+        vo.setDeptId(user.getDeptId());
+        vo.setTenantId(user.getTenantId());
+        vo.setStatus(user.getStatus());
+        vo.setCreateTime(user.getCreateTime());
+        vo.setLastLoginTime(user.getLastLoginTime());
+        vo.setLastLoginIp(user.getLastLoginIp());
+        return vo;
+    }
+
+    /**
+     * 批量回填 roleIds：sys_user_role.role_code → sys_role.id 反向映射。
+     * 角色表体量小（个位数行），直接全量加载构建 code→id 字典。
+     */
+    private UserVO attachRoleIds(UserVO vo) {
+        vo.setRoleIds(loadRoleIdsByUserIds(List.of(vo.getUserId()))
+                .getOrDefault(vo.getUserId(), List.of()));
+        return vo;
+    }
+
+    private Map<Long, List<Long>> loadRoleIdsByUserIds(List<Long> userIds) {
+        if (userIds.isEmpty()) {
+            return Map.of();
+        }
+        List<SysUserRole> links = userRoleMapper.selectList(
+                new LambdaQueryWrapper<SysUserRole>().in(SysUserRole::getUserId, userIds));
+        if (links.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, Long> codeToId = roleMapper.selectList(null).stream()
+                .collect(Collectors.toMap(SysRole::getRoleCode, SysRole::getId, (a, b) -> a));
+        Map<Long, List<Long>> result = new HashMap<>();
+        for (SysUserRole link : links) {
+            Long roleId = codeToId.get(link.getRoleCode());
+            if (roleId != null) {
+                result.computeIfAbsent(link.getUserId(), k -> new java.util.ArrayList<>()).add(roleId);
+            }
+        }
+        return result;
+    }
+}

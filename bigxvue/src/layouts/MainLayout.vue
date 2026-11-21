@@ -12,11 +12,26 @@
         text-color="#ffffffa6"
         active-text-color="#409EFF"
         router
+        unique-opened
       >
-        <el-menu-item v-for="item in menuRoutes" :key="item.path" :index="'/' + item.path">
-          <el-icon><component :is="item.meta.icon" /></el-icon>
-          <template #title>{{ item.meta.title }}</template>
-        </el-menu-item>
+        <template v-for="(group, gi) in groupedMenus" :key="gi">
+          <el-sub-menu v-if="group.group" :index="'__group_' + gi">
+            <template #title>
+              <el-icon><component :is="group.icon || 'Folder'" /></el-icon>
+              <span>{{ group.group }}</span>
+            </template>
+            <el-menu-item v-for="item in group.items" :key="item.path" :index="'/' + item.path">
+              <el-icon><component :is="item.meta.icon" /></el-icon>
+              <template #title>{{ item.meta.title }}</template>
+            </el-menu-item>
+          </el-sub-menu>
+          <template v-else>
+            <el-menu-item v-for="item in group.items" :key="item.path" :index="'/' + item.path">
+              <el-icon><component :is="item.meta.icon" /></el-icon>
+              <template #title>{{ item.meta.title }}</template>
+            </el-menu-item>
+          </template>
+        </template>
       </el-menu>
     </el-aside>
     <el-container>
@@ -31,6 +46,9 @@
           </el-breadcrumb>
         </div>
         <div class="header-right">
+          <el-tag v-if="authStore.hasPermission('*')" type="danger" effect="dark" size="small" style="margin-right: 8px">
+            超级管理员
+          </el-tag>
           <el-dropdown @command="handleCommand">
             <span class="user-info">
               <el-avatar :size="32" class="avatar">
@@ -72,9 +90,38 @@ const authStore = useAuthStore()
 
 const activeMenu = computed(() => '/' + (route.path.split('/')[1] || 'dashboard'))
 
-const menuRoutes = computed(() => {
+const flatMenus = computed(() => {
   const mainRoute = router.options.routes.find(r => r.path === '/')
-  return mainRoute?.children?.filter(c => c.meta?.title) || []
+  if (!mainRoute?.children) return []
+  return mainRoute.children.filter(c => {
+    if (!c.meta?.title) return false
+    const perm = c.meta?.permission
+    if (perm && !authStore.hasPermission(perm)) return false
+    return true
+  })
+})
+
+const groupedMenus = computed(() => {
+  const groups = []
+  const groupIconMap = {
+    '系统管理': 'Setting',
+    '流程引擎': 'Share',
+    '调度中心': 'Timer'
+  }
+  for (const item of flatMenus.value) {
+    const g = item.meta?.group
+    if (g) {
+      let bucket = groups.find(b => b.group === g)
+      if (!bucket) {
+        bucket = { group: g, icon: groupIconMap[g], items: [] }
+        groups.push(bucket)
+      }
+      bucket.items.push(item)
+    } else {
+      groups.push({ items: [item] })
+    }
+  }
+  return groups
 })
 
 const breadcrumbs = computed(() => {

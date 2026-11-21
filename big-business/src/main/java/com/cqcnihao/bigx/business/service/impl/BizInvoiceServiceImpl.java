@@ -87,6 +87,7 @@ public class BizInvoiceServiceImpl extends AbstractRepository<BizInvoiceMapper, 
         BeanUtils.copyProperties(dto, invoice);
         invoice.setStatus(BizInvoice.STATUS_DRAFT_CREATE);
         invoice.setCreateBy(StpUtil.isLogin() ? StpUtil.getLoginIdAsLong() : null);
+        fillTenantAndDept(invoice);
         invoice.setCreateTime(LocalDateTime.now());
         invoice.setUpdateTime(LocalDateTime.now());
         invoice.setDeleted(0);
@@ -220,6 +221,20 @@ public class BizInvoiceServiceImpl extends AbstractRepository<BizInvoiceMapper, 
             return objectMapper.readValue(json, InvoiceDTO.class);
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    private void fillTenantAndDept(BizInvoice entity) {
+        try {
+            if (!StpUtil.isLogin()) return;
+            Object deptId = StpUtil.getSession().get("deptId");
+            Object tenantId = StpUtil.getSession().get("tenantId");
+            if (deptId != null) entity.setDeptId(Long.parseLong(deptId.toString()));
+            if (tenantId != null && !tenantId.toString().isBlank()) {
+                entity.setTenantId(tenantId.toString());
+            }
+        } catch (Exception e) {
+            log.warn("fillTenantAndDept failed: {}", e.getMessage());
         }
     }
 }

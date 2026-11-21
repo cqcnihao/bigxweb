@@ -1,5 +1,6 @@
 package com.cqcnihao.bigx.auth.service.impl;
 
+import cn.dev33.satoken.session.SaSession;
 import cn.dev33.satoken.stp.StpUtil;
 import com.anji.captcha.model.common.ResponseModel;
 import com.anji.captcha.model.vo.CaptchaVO;
@@ -111,6 +112,17 @@ public class AuthServiceImpl implements AuthService {
         clearLoginFail(username);
 
         StpUtil.login(user.getId());
+        try {
+            SaSession session = StpUtil.getSession(false);
+            if (session != null) {
+                session.set("deptId", user.getDeptId());
+                session.set("tenantId", user.getTenantId());
+                Integer dataScope = userMapper.selectMinDataScope(user.getId());
+                session.set("dataScope", dataScope != null ? dataScope : 4);
+            }
+        } catch (Exception e) {
+            log.warn("Session 写入跳过: {}", e.getMessage());
+        }
         List<String> roles = userMapper.selectRoleCodesByUserId(user.getId());
         List<String> permissions = userMapper.selectPermissionCodesByUserId(user.getId());
 
@@ -130,6 +142,13 @@ public class AuthServiceImpl implements AuthService {
         vo.setRoles(roles != null ? roles : Collections.emptyList());
         vo.setPermissions(permissions != null ? permissions : Collections.emptyList());
         vo.setTokenTimeout(StpUtil.getTokenTimeout());
+        vo.setDeptId(user.getDeptId());
+        vo.setTenantId(user.getTenantId());
+        try {
+            SaSession sess = StpUtil.getSession(false);
+            vo.setDataScope(sess != null ? (Integer) sess.get("dataScope") : null);
+        } catch (Exception ignored) {
+        }
         return vo;
     }
 
@@ -157,6 +176,19 @@ public class AuthServiceImpl implements AuthService {
         vo.setRoles(roles != null ? roles : Collections.emptyList());
         vo.setPermissions(permissions != null ? permissions : Collections.emptyList());
         vo.setTokenTimeout(StpUtil.getTokenTimeout());
+        vo.setDeptId(user.getDeptId());
+        vo.setTenantId(user.getTenantId());
+        try {
+            SaSession sess = StpUtil.getSession(false);
+            if (sess != null) {
+                Object ds = sess.get("dataScope");
+                vo.setDataScope(ds != null ? (Integer) ds : null);
+            } else {
+                Integer dataScope = userMapper.selectMinDataScope(userId);
+                vo.setDataScope(dataScope != null ? dataScope : 4);
+            }
+        } catch (Exception ignored) {
+        }
         return vo;
     }
 

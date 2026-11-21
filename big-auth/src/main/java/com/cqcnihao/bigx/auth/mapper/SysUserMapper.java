@@ -29,4 +29,9 @@ public interface SysUserMapper extends BaseMapper<SysUser> {
             "INNER JOIN sys_user_role ur ON rp.role_code = ur.role_code " +
             "WHERE ur.user_id = #{userId} AND p.status = 1")
     List<String> selectPermissionCodesByUserId(@Param("userId") Long userId);
+
+    @Select("SELECT MIN(r.data_scope) FROM sys_role r " +
+            "INNER JOIN sys_user_role ur ON r.role_code = ur.role_code " +
+            "WHERE ur.user_id = #{userId} AND r.status = 1")
+    Integer selectMinDataScope(@Param("userId") Long userId);
 }

@@ -1,0 +1,34 @@
+package com.cqcnihao.bigx.auth.service;
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.cqcnihao.bigx.auth.dto.UserDTO;
+import com.cqcnihao.bigx.auth.dto.UserVO;
+
+import java.util.List;
+
+/**
+ * 用户管理服务（对齐前端 api/user.js 的 8 个端点契约）
+ */
+public interface UserService {
+
+    /** 分页查询（keyword 模糊匹配 用户名/昵称） */
+    IPage<UserVO> page(long current, long size, String keyword);
+
+    /** 按 ID 查询（含 roleIds） */
+    UserVO getById(Long id);
+
+    /** 新增用户（username 唯一，密码 BCrypt 存储） */
+    UserVO create(UserDTO dto);
+
+    /** 编辑用户（username 不可改；password 为空则不修改） */
+    UserVO update(UserDTO dto);
+
+    /** 删除用户（内置 admin 与当前登录人不可删） */
+    void delete(Long id);
+
+    /** 分配角色（全量覆盖式；roleIds 为 sys_role.id 列表，落库转 role_code） */
+    void assignRoles(Long userId, List<Long> roleIds);
+
+    /** 重置密码为初始密码 admin123 */
+    void resetPassword(Long userId);
+}

@@ -12,8 +12,15 @@ export const useAuthStore = defineStore('auth', {
     isLoggedIn: (state) => !!state.token,
     username: (state) => state.userInfo?.username || '',
     nickname: (state) => state.userInfo?.nickname || '',
+    deptId: (state) => state.userInfo?.deptId ?? null,
+    tenantId: (state) => state.userInfo?.tenantId ?? null,
+    dataScope: (state) => state.userInfo?.dataScope ?? null,
+    dataScopeLabel: (state) => {
+      const map = { 1: '全部数据', 2: '本部门及子部门', 3: '仅本部门', 4: '仅本人', 5: '自定义' }
+      return map[state.userInfo?.dataScope] || '未设置'
+    },
     hasRole: (state) => (role) => state.roles.includes(role),
-    hasPermission: (state) => (perm) => state.permissions.includes(perm)
+    hasPermission: (state) => (perm) => state.permissions.includes(perm) || state.permissions.includes('*')
   },
   actions: {
     async loginAction(loginForm) {
@@ -24,7 +31,10 @@ export const useAuthStore = defineStore('auth', {
         userId: data.userId,
         username: data.username,
         nickname: data.nickname,
-        tokenTimeout: data.tokenTimeout
+        tokenTimeout: data.tokenTimeout,
+        deptId: data.deptId ?? null,
+        tenantId: data.tenantId ?? null,
+        dataScope: data.dataScope ?? null
       }
       this.roles = data.roles || []
       this.permissions = data.permissions || []
@@ -47,7 +57,10 @@ export const useAuthStore = defineStore('auth', {
         userId: data.userId,
         username: data.username,
         nickname: data.nickname,
-        tokenTimeout: data.tokenTimeout
+        tokenTimeout: data.tokenTimeout,
+        deptId: data.deptId ?? null,
+        tenantId: data.tenantId ?? null,
+        dataScope: data.dataScope ?? null
       }
       this.roles = data.roles || []
       this.permissions = data.permissions || []
