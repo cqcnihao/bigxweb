@@ -41,12 +41,12 @@ public class TaskController extends BaseController {
     @GetMapping("/page")
     @SaCheckPermission("quartz:job:list")
     public Result<IPage<TaskVO>> page(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") long current,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") long size,
+            @Parameter(description = "页码") @RequestParam(value = "pageNum", defaultValue = "1") long pageNum,
+            @Parameter(description = "每页大小") @RequestParam(value = "pageSize", defaultValue = "10") long pageSize,
             @Parameter(description = "任务名称（模糊）") @RequestParam(required = false) String jobName,
             @Parameter(description = "状态 0=暂停 1=运行中") @RequestParam(required = false) Integer status) {
-        log.info("分页查询定时任务: current={}, size={}, jobName={}, status={}", current, size, jobName, status);
-        return Result.success(taskService.page(current, size, jobName, status));
+        log.info("分页查询定时任务: pageNum={}, pageSize={}, jobName={}, status={}", pageNum, pageSize, jobName, status);
+        return Result.success(taskService.page(pageNum, pageSize, jobName, status));
     }
 
     @Operation(summary = "根据 ID 查询任务")

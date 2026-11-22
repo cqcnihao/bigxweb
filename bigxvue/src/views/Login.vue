@@ -93,35 +93,35 @@ async function refreshCaptcha() {
 
 async function handleLogin() {
   if (!formRef.value) return
-  await formRef.value.validate(async (valid) => {
-    if (!valid) return
-    // 第二步校验：滑块行为验证必须通过，凭证一次性消费
-    if (!captchaVerification.value) {
-      ElMessage.warning('请先完成滑块验证')
-      slideRef.value?.refresh()
-      return
-    }
-    loading.value = true
-    try {
-      await authStore.loginAction({
-        username: form.value.username,
-        password: form.value.password,
-        captchaCode: form.value.captchaCode,
-        captchaKey: form.value.captchaKey,
-        captchaVerification: captchaVerification.value
-      })
-      ElMessage.success('登录成功')
-      const redirect = route.query.redirect || '/dashboard'
-      router.push(redirect)
-    } catch (e) {
-      // 登录失败：字符图与滑块凭证都已被消费/失效，全部重置
-      captchaVerification.value = ''
-      slideRef.value?.refresh()
-      refreshCaptcha()
-    } finally {
-      loading.value = false
-    }
-  })
+  try {
+    await formRef.value.validate()
+  } catch {
+    return
+  }
+  if (!captchaVerification.value) {
+    ElMessage.warning('请先完成滑块验证')
+    slideRef.value?.refresh()
+    return
+  }
+  loading.value = true
+  try {
+    await authStore.loginAction({
+      username: form.value.username,
+      password: form.value.password,
+      captchaCode: form.value.captchaCode,
+      captchaKey: form.value.captchaKey,
+      captchaVerification: captchaVerification.value
+    })
+    ElMessage.success('登录成功')
+    const redirect = route.query.redirect || '/dashboard'
+    router.push(redirect)
+  } catch (e) {
+    captchaVerification.value = ''
+    slideRef.value?.refresh()
+    refreshCaptcha()
+  } finally {
+    loading.value = false
+  }
 }
 
 onMounted(() => {
@@ -136,26 +136,34 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  overflow: hidden;
 }
 .login-box {
-  width: 420px;
+  width: 400px;
   background: #fff;
   border-radius: 12px;
-  padding: 40px;
+  padding: 28px 32px 20px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
 }
 .login-header {
   text-align: center;
-  margin-bottom: 32px;
+  margin-bottom: 18px;
 }
 .login-header h2 {
-  margin: 12px 0 8px;
+  margin: 6px 0 2px;
   color: #303133;
+  font-size: 20px;
 }
 .login-header p {
   margin: 0;
   color: #909399;
-  font-size: 14px;
+  font-size: 13px;
+}
+.login-box :deep(.el-form-item) {
+  margin-bottom: 12px;
+}
+.login-box :deep(.el-form-item:last-child) {
+  margin-bottom: 0;
 }
 .captcha-row {
   display: flex;
@@ -167,7 +175,7 @@ onMounted(() => {
 }
 .captcha-img {
   width: 130px;
-  height: 40px;
+  height: 30px;
   display: flex;
   align-items: center;
   justify-content: center;

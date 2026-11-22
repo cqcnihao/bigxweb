@@ -30,7 +30,7 @@
         </template>
       </el-table-column>
     </el-table>
-    <el-pagination class="pagination" v-model:current-page="query.current" v-model:page-size="query.size" :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next, jumper" @size-change="loadData" @current-change="loadData" />
+    <el-pagination class="pagination" v-model:current-page="query.pageNum" v-model:page-size="query.pageSize" :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next, jumper" @size-change="loadData" @current-change="loadData" />
   </el-card>
   <el-dialog v-model="dialogVisible" :title="form.id ? '编辑表单' : '新增表单'" width="650px">
     <el-form :model="form" label-width="100px">
@@ -71,7 +71,7 @@ async function loadData() {
   } catch (e) {} finally { loading.value = false }
 }
 
-function handleSearch() { query.value.current = 1; loadData() }
+function handleSearch() { query.value.pageNum = 1; loadData() }
 
 function openDialog(row) {
   form.value = row ? { ...row } : { formCode: '', formName: '', description: '', formSchema: '' }

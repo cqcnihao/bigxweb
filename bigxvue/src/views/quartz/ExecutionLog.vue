@@ -80,8 +80,8 @@
     </el-table>
     <el-pagination
       class="pagination"
-      v-model:current-page="queryForm.current"
-      v-model:page-size="queryForm.size"
+      v-model:current-page="queryForm.pageNum"
+      v-model:page-size="queryForm.pageSize"
       :total="total"
       :page-sizes="[10, 20, 50, 100]"
       layout="total, sizes, prev, pager, next, jumper"
@@ -101,12 +101,12 @@ const loading = ref(false)
 const tableData = ref([])
 const total = ref(0)
 const selectedIds = ref([])
-const queryForm = ref({ current: 1, size: 10, jobName: '', status: null, triggerType: '' })
+const queryForm = ref({ pageNum: 1, pageSize: 10, jobName: '', status: null, triggerType: '' })
 
 async function loadData() {
   loading.value = true
   try {
-    const params = { current: queryForm.value.current, size: queryForm.value.size }
+    const params = { pageNum: queryForm.value.pageNum, pageSize: queryForm.value.pageSize }
     if (queryForm.value.jobName) params.jobName = queryForm.value.jobName
     if (queryForm.value.status !== null && queryForm.value.status !== '') {
       params.status = queryForm.value.status
@@ -121,12 +121,12 @@ async function loadData() {
 }
 
 function handleSearch() {
-  queryForm.value.current = 1
+  queryForm.value.pageNum = 1
   loadData()
 }
 
 function handleReset() {
-  queryForm.value = { current: 1, size: 10, jobName: '', status: null, triggerType: '' }
+  queryForm.value = { pageNum: 1, pageSize: 10, jobName: '', status: null, triggerType: '' }
   loadData()
 }
 

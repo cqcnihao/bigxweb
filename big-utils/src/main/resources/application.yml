@@ -1,0 +1,8 @@
+spring:
+  config:
+    import:
+      - classpath:mybatis-plus-defaults.yml
+      - classpath:druid-defaults.yml
+      - classpath:redis-defaults.yml
+      - classpath:knife4j-defaults.yml
+      - classpath:actuator-defaults.yml

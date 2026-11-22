@@ -68,8 +68,8 @@
     </el-table>
     <el-pagination
       class="pagination"
-      v-model:current-page="queryForm.current"
-      v-model:page-size="queryForm.size"
+      v-model:current-page="queryForm.pageNum"
+      v-model:page-size="queryForm.pageSize"
       :total="total"
       :page-sizes="[10, 20, 50, 100]"
       layout="total, sizes, prev, pager, next, jumper"

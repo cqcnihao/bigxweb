@@ -4,11 +4,17 @@ import com.alibaba.druid.pool.DruidDataSource;
 import com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.util.StringUtils;
 
 import javax.sql.DataSource;
@@ -18,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 @AutoConfiguration(before = MybatisPlusAutoConfiguration.class)
+@ConditionalOnProperty(name = "spring.datasource.dynamic.primary")
 @EnableConfigurationProperties(DynamicDataSourceProperties.class)
 @Import(DynamicDataSourceAspect.class)
 public class DynamicDataSourceAutoConfiguration {
@@ -25,14 +32,14 @@ public class DynamicDataSourceAutoConfiguration {
     private static final Logger log = LoggerFactory.getLogger(DynamicDataSourceAutoConfiguration.class);
 
     @Bean
-    @ConditionalOnMissingBean
+    @ConditionalOnMissingBean(DataSource.class)
     public DataSource dynamicDataSource(DynamicDataSourceProperties props) {
 
         Map<String, DataSource> targetDataSources = new LinkedHashMap<>();
         Map<String, Map<String, Object>> children = props.getDatasource();
 
         if (children == null || children.isEmpty()) {
-            throw new IllegalStateException("spring.datasource.dynamic.datasource 涓嬫病鏈夐厤缃换浣曟暟鎹簮");
+            throw new IllegalStateException("spring.datasource.dynamic.datasource 下没有配置任何数据源");
         }
 
         for (Map.Entry<String, Map<String, Object>> entry : children.entrySet()) {
@@ -48,7 +55,7 @@ public class DynamicDataSourceAutoConfiguration {
                 try {
                     ds.init();
                 } catch (Exception e) {
-                    throw new IllegalStateException("数据源[" + type + "] 初始化失败, 数据源名称[" + key + "] 初始化失败", e);
+                    throw new IllegalStateException("数据源初始化失败, 数据源名称[" + key + "] 初始化失败", e);
                 }
                 targetDataSources.put(key, ds);
             } else {
@@ -72,6 +79,53 @@ public class DynamicDataSourceAutoConfiguration {
 
         log.info("[DynamicDataSource]  primary={}, {} 个数据源", primary, targetDataSources.size());
         return routing;
+    }
+
+    @Bean
+    @Order(Ordered.HIGHEST_PRECEDENCE)
+    public ApplicationRunner dynamicDataSourceGuard(ApplicationContext ctx, DynamicDataSourceProperties props) {
+        return (ApplicationArguments args) -> {
+            checkNoNativeDataSourceConflict(ctx);
+            checkMapperScanScope(ctx);
+            log.info("[DynamicDataSource] 启动守卫检查通过");
+        };
+    }
+
+    private void checkNoNativeDataSourceConflict(ApplicationContext ctx) {
+        Map<String, DataSource> dataSources = ctx.getBeansOfType(DataSource.class);
+        if (dataSources.size() > 1) {
+            StringBuilder sb = new StringBuilder();
+            for (Map.Entry<String, DataSource> e : dataSources.entrySet()) {
+                sb.append("\n  - ").append(e.getKey()).append(": ").append(e.getValue().getClass().getName());
+            }
+            throw new IllegalStateException(
+                    "检测到多个 DataSource Bean！动态数据源模块必须在 application.yml 中排除原生 DataSourceAutoConfiguration：\n" +
+                            "spring.autoconfigure.exclude: [org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration]\n" +
+                            "当前注册的 DataSource Bean：" + sb);
+        }
+    }
+
+    private void checkMapperScanScope(ApplicationContext ctx) {
+        String[] beanNames = ctx.getBeanNamesForType(Object.class);
+        int suspiciousCount = 0;
+        for (String name : beanNames) {
+            Class<?> type = ctx.getType(name);
+            if (type == null) continue;
+            if (type.isInterface()
+                    && name.contains("Mapper")
+                    && !type.getName().endsWith(".mapper." + type.getSimpleName())
+                    && name.endsWith("Mapper") == false) {
+                Package pkg = type.getPackage();
+                if (pkg != null && !pkg.getName().endsWith(".mapper")) {
+                    log.warn("[DynamicDataSource] MapperScan 范围可能过宽: Bean '{}' 类型 '{}' 位于包 '{}'，建议将 @MapperScan 精确限定到 mapper 子包",
+                            name, type.getName(), pkg.getName());
+                    suspiciousCount++;
+                }
+            }
+        }
+        if (suspiciousCount > 0) {
+            log.warn("[DynamicDataSource] 共发现 {} 个可能被误注册为 Mapper 的 Bean，请检查 @MapperScan 是否限定到 *.mapper 子包", suspiciousCount);
+        }
     }
 
     private void applyDruidDefaults(DruidDataSource ds, Map<String, Object> defaults) {

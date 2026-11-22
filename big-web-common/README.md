@@ -95,6 +95,60 @@ public class YourWebApplication {
 ✅ 请求日志记录  
 ✅ 健康检查接口 `/api/base/health`  
 ✅ 服务信息接口 `/api/base/info`  
+✅ **分页参数自动兼容**（`current/size`、`page/limit`、`pageNum/pageSize` 任选）  
+✅ **动态数据源启动守卫**（没排除 `DataSourceAutoConfiguration` 直接 fail-fast）  
+✅ **@MapperScan 范围检测**（扫描到非 mapper 包的 Mapper 类型 Bean 自动 warn）  
+✅ jar 包级 defaults yml 自动加载（`web-common-defaults.yml` / `mybatis-plus-defaults.yml` / `druid-defaults.yml` / `redis-defaults.yml` / `knife4j-defaults.yml` / `actuator-defaults.yml`）
+
+---
+
+## 🛡️ 工程规范自动守卫
+
+引入 `big-web-common` + `big-utils` 后，以下"容易人肉漏掉"的规范**不再需要手动记忆**：
+
+### 动态数据源启用守卫
+
+只写了 `spring.datasource.dynamic.primary` 才会初始化动态数据源，不配不初始化（避免 NPE）。
+
+### DataSourceAutoConfiguration 排除守卫
+
+业务模块如果忘记排除原生 `DataSourceAutoConfiguration`：
+
+```yaml
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+```
+
+**启动后 ApplicationRunner 会检测容器里 DataSource Bean 数量 > 1，直接抛 `IllegalStateException` 并给出修复命令**——不会再出现"莫名其妙的双 DataSource Bean 冲突"。
+
+### @MapperScan 范围提醒
+
+如果业务模块的 `@MapperScan` 范围写宽了（比如 `@MapperScan("com.cqcnihao.bigx")` 而不是精确的 `@MapperScan("com.cqcnihao.bigx.xxx.mapper")`），导致 Service 接口被误注册成 Mapper Bean——**启动时自动扫描所有 Bean，发现非 mapper 包的 Mapper 类型 Bean 会打 `WARN` 日志提醒**。
+
+### 分页参数名自动兼容
+
+新增 `PageParamAliasFilter`（`FilterRegistrationAutoConfiguration` 自动注册），将以下别名自动映射：
+
+| 前端写法 | 后端接收 |
+|---------|---------|
+| `current` | `pageNum` |
+| `page` | `pageNum` |
+| `size` | `pageSize` |
+| `limit` | `pageSize` |
+| `pageNum` | `pageNum`（直通） |
+| `pageSize` | `pageSize`（直通） |
+
+**前端想按 MyBatis-Plus 风格写 `current/size` 或按后端 Controller 风格写 `pageNum/pageSize` 都行，不再需要对齐。**
+
+### jar 包 defaults yml 自动加载
+
+之前的 defaults yml（`web-common-defaults.yml`、`mybatis-plus-defaults.yml`、`druid-defaults.yml` 等 6 个）需要业务模块手动 `spring.config.import` 才生效——没人记得 import 就变成死文件。
+
+**改为 jar 包根目录放 `application.yml`，通过 `spring.config.import` 自动 import defaults 文件。** 业务模块不再需要手动 import，直接继承公共默认值。
+
+**简化效果**：big-auth 的 `application.yml` 从 197 行 → 129 行（删掉 68 行重复的 Sa-Token / MyBatis-Plus / Druid 公共参数等），业务模块只写**差异化配置**（端口、dynamic datasource 具体连接串、License 密钥、国密 SM2 公钥私钥等）。
 
 ---
 
@@ -562,8 +616,8 @@ spring:
 
 **维护人员**：Bigweb Team  
 **联系方式**：support@cqcnihao.com  
-**文档版本**：v1.1.0  
-**最后更新**：2026-11-22
+**文档版本**：v1.2.0  
+**最后更新**：2026-11-22（新增工程规范自动守卫章节，固化 5 个人肉易漏的规范）
 
 ---
 

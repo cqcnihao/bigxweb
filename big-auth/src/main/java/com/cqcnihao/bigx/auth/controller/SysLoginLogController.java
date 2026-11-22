@@ -39,8 +39,8 @@ public class SysLoginLogController extends BaseController {
     @GetMapping("/page")
     @SaCheckPermission("auth:loginlog:list")
     public Result<IPage<LoginLogVO>> page(
-            @RequestParam(defaultValue = "1") long current,
-            @RequestParam(defaultValue = "10") long size,
+            @RequestParam(value = "pageNum", defaultValue = "1") long pageNum,
+            @RequestParam(value = "pageSize", defaultValue = "10") long pageSize,
             @RequestParam(required = false) String username,
             @RequestParam(required = false) Integer loginStatus) {
 
@@ -48,6 +48,6 @@ public class SysLoginLogController extends BaseController {
 
             System.err.println(messageSource.getMessage("dict.loginStatus.fail", null, Locale.getDefault()));
 
-        return Result.success(loginLogService.page(current, size, username, loginStatus));
+        return Result.success(loginLogService.page(pageNum, pageSize, username, loginStatus));
     }
 }
