@@ -35,7 +35,7 @@ public class BizProductController extends BaseController {
 
     @Operation(summary = "分页查询商品", description = "status: 0=新增待确认，1=已生效，2=修改待确认")
     @GetMapping("/page")
-    //@SaCheckPermission("business:product:view")
+    @SaCheckPermission("business:product:view")
     @OperationLog(module = "分页查询商品", operationType = "query", description = "分页查询商品（status: 0=新增待确认，1=已生效，2=修改待确认）)")
     public Result<IPage<BizProduct>> page(
             @RequestParam(defaultValue = "1") long current,

@@ -8,7 +8,8 @@ import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 @SpringBootApplication(scanBasePackages = {
         "com.cqcnihao.bigx.quartz",
         "com.cqcnihao.bigx.common",
-        "com.cqcnihao.bigx.encrypt"
+        "com.cqcnihao.bigx.encrypt",
+        "com.cqcnihao.bigx.web.common"
 })
 @MapperScan("com.cqcnihao.bigx.quartz.mapper")
 @EnableDiscoveryClient

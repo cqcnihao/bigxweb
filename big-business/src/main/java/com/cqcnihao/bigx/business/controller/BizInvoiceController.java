@@ -30,7 +30,7 @@ public class BizInvoiceController extends BaseController {
 
     @Operation(summary = "分页查询发票", description = "status: 0=新增待确认，1=已生效，2=修改待确认，3=删除待确认")
     @GetMapping("/page")
-    //@SaCheckPermission("business:invoice:view")
+    @SaCheckPermission("business:invoice:view")
     public Result<IPage<BizInvoice>> page(
             @RequestParam(defaultValue = "1") long current,
             @RequestParam(defaultValue = "10") long size,

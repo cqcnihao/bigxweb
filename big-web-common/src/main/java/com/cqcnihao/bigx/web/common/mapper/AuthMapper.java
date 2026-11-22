@@ -1,12 +1,13 @@
-package com.cqcnihao.bigx.quartz.mapper;
+package com.cqcnihao.bigx.web.common.mapper;
 
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
+import com.cqcnihao.bigx.web.common.datasource.DS;
 
 import java.util.List;
-
+@DS("auth")
 @Mapper
-public interface QuartzAuthMapper {
+public interface AuthMapper {
 
     @Select("SELECT r.role_code FROM sys_role r " +
             "INNER JOIN sys_user_role ur ON r.role_code = ur.role_code " +

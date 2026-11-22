@@ -100,6 +100,36 @@ const routes = [
         component: () => import('@/views/flow/TaskList.vue'),
         meta: { title: '待办任务', icon: 'List', group: '流程引擎', permission: 'flow:task:list' }
       },
+      {
+        path: 'flow/category',
+        name: 'FlowCategory',
+        component: () => import('@/views/flow/CategoryList.vue'),
+        meta: { title: '流程分类', icon: 'Folder', group: '流程引擎', permission: 'flow:category:list' }
+      },
+      {
+        path: 'flow/template',
+        name: 'FlowTemplate',
+        component: () => import('@/views/flow/TemplateList.vue'),
+        meta: { title: '审批模板', icon: 'Document', group: '流程引擎', permission: 'flow:template:list' }
+      },
+      {
+        path: 'flow/form',
+        name: 'FlowForm',
+        component: () => import('@/views/flow/FormList.vue'),
+        meta: { title: '表单定义', icon: 'EditPen', group: '流程引擎', permission: 'flow:form:list' }
+      },
+      {
+        path: 'flow/group',
+        name: 'FlowGroup',
+        component: () => import('@/views/flow/GroupList.vue'),
+        meta: { title: '候选组', icon: 'UserFilled', group: '流程引擎', permission: 'flow:group:list' }
+      },
+      {
+        path: 'flow/log',
+        name: 'FlowLog',
+        component: () => import('@/views/flow/FlowLog.vue'),
+        meta: { title: '操作日志', icon: 'DocumentChecked', group: '流程引擎', permission: 'flow:log:list' }
+      },
 
       {
         path: 'quartz/job',

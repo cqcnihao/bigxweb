@@ -65,3 +65,104 @@ export function transferTask(taskId, userId) {
 export function delegateTask(taskId, userId) {
   return request.post('/flow/task/' + taskId + '/delegate', { userId })
 }
+
+export function getLogPage(params) {
+  return request.get('/flow/operation-log/page', { params })
+}
+export function getLog(id) {
+  return request.get('/flow/operation-log/' + id)
+}
+export function cleanLogs(beforeDays) {
+  return request.post('/flow/operation-log/clean', null, { params: { beforeDays } })
+}
+export function getLogStats(params) {
+  return request.get('/flow/operation-log/stats', { params })
+}
+
+export function getCategoryList() {
+  return request.get('/flow/category/all')
+}
+export function getCategory(id) {
+  return request.get('/flow/category/' + id)
+}
+export function createCategory(data) {
+  return request.post('/flow/category', data)
+}
+export function updateCategory(id, data) {
+  return request.put('/flow/category/' + id, data)
+}
+export function deleteCategory(id) {
+  return request.delete('/flow/category/' + id)
+}
+export function updateCategoryStatus(id, status) {
+  return request.put('/flow/category/' + id + '/status', null, { params: { status } })
+}
+
+export function getTplPage(params) {
+  return request.get('/flow/approval-template/page', { params })
+}
+export function getTplList() {
+  return request.get('/flow/approval-template/list')
+}
+export function getTpl(id) {
+  return request.get('/flow/approval-template/' + id)
+}
+export function createTpl(data) {
+  return request.post('/flow/approval-template', data)
+}
+export function updateTpl(id, data) {
+  return request.put('/flow/approval-template/' + id, data)
+}
+export function deleteTpl(id) {
+  return request.delete('/flow/approval-template/' + id)
+}
+
+export function getFormPage(params) {
+  return request.get('/flow/form/page', { params })
+}
+export function getFormList() {
+  return request.get('/flow/form/list')
+}
+export function getForm(id) {
+  return request.get('/flow/form/' + id)
+}
+export function getFormByDef(defId) {
+  return request.get('/flow/form/by-definition/' + defId)
+}
+export function createForm(data) {
+  return request.post('/flow/form', data)
+}
+export function updateForm(id, data) {
+  return request.put('/flow/form/' + id, data)
+}
+export function publishForm(id) {
+  return request.post('/flow/form/' + id + '/publish')
+}
+export function deleteForm(id) {
+  return request.delete('/flow/form/' + id)
+}
+
+export function getGroupPage(params) {
+  return request.get('/flow/candidate-group/page', { params })
+}
+export function createGroup(data) {
+  return request.post('/flow/candidate-group', data)
+}
+export function updateGroup(id, data) {
+  return request.put('/flow/candidate-group/' + id, data)
+}
+export function deleteGroup(id) {
+  return request.delete('/flow/candidate-group/' + id)
+}
+export function updateGroupStatus(id, status) {
+  return request.put('/flow/candidate-group/' + id + '/status', null, { params: { status } })
+}
+export function getGroupMembers(id) {
+  return request.get('/flow/candidate-group/' + id + '/members')
+}
+export function addGroupMember(data) {
+  return request.post('/flow/candidate-group/members', data)
+}
+export function removeGroupMember(groupId, memberId) {
+  return request.delete('/flow/candidate-group/' + groupId + '/members', { params: { memberId } })
+}

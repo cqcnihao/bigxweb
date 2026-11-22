@@ -34,6 +34,11 @@ export default defineConfig(({ mode }) => {
           target: env.VITE_GATEWAY_URL || 'https://localhost:8443',
           changeOrigin: true,
           secure: false
+        },
+        '/flow': {
+          target: env.VITE_GATEWAY_URL || 'https://localhost:8443',
+          changeOrigin: true,
+          secure: false
         }
       }
     }

@@ -30,7 +30,7 @@ public class BizOrderController extends BaseController {
 
     @Operation(summary = "分页查询订单", description = "status: 0=新增待确认，1=已生效，2=修改待确认")
     @GetMapping("/page")
-    //@SaCheckPermission("business:order:view")
+    @SaCheckPermission("business:order:view")
     public Result<IPage<BizOrder>> page(
             @RequestParam(defaultValue = "1") long current,
             @RequestParam(defaultValue = "10") long size,
