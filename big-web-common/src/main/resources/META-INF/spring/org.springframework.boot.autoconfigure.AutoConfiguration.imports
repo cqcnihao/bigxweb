@@ -1,4 +1,5 @@
 com.cqcnihao.bigx.web.common.config.DruidDataSourceConfig
+com.cqcnihao.bigx.web.common.datasource.DynamicDataSourceAutoConfiguration
 com.cqcnihao.bigx.web.common.config.CorsConfig
 com.cqcnihao.bigx.web.common.config.WebMvcConfig
 com.cqcnihao.bigx.web.common.config.CookieConfig
