@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cqcnihao.bigx.flow.mapper.FlowStatisticsMapper">
+
+    <!-- 统计概览：一条 SQL 返回所有 count -->
+    <select id="dashboardOverview" resultType="com.cqcnihao.bigx.flow.vo.FlowStatisticsVO">
+        SELECT
+            (SELECT COUNT(*) FROM flow_definition WHERE deleted = 0) AS totalDefinitions,
+            (SELECT COUNT(*) FROM flow_definition WHERE status = 1 AND deleted = 0) AS publishedDefinitions,
+            (SELECT COUNT(*) FROM flow_instance WHERE deleted = 0) AS totalInstances,
+            (SELECT COUNT(*) FROM flow_instance WHERE status = 1 AND deleted = 0) AS runningInstances,
+            (SELECT COUNT(*) FROM flow_instance WHERE status = 0 AND deleted = 0) AS completedInstances,
+            (SELECT COUNT(*) FROM flow_instance WHERE status = 3 AND deleted = 0) AS terminatedInstances,
+            (SELECT COUNT(*) FROM flow_task WHERE deleted = 0) AS totalTasks,
+            (SELECT COUNT(*) FROM flow_task WHERE status IN (1, 2) AND deleted = 0) AS pendingTasks,
+            (SELECT COUNT(*) FROM flow_task WHERE status = 0 AND deleted = 0) AS completedTasks
+    </select>
+
+    <!-- 按分类统计流程定义数 -->
+    <select id="countByCategory" resultType="com.cqcnihao.bigx.flow.vo.FlowStatisticsVO$CategoryStat">
+        SELECT
+            fd.category AS category,
+            fc.category_name AS categoryName,
+            COUNT(*) AS count
+        FROM flow_definition fd
+        LEFT JOIN flow_category fc ON fd.category = fc.category_code AND fc.deleted = 0
+        WHERE fd.deleted = 0
+        GROUP BY fd.category, fc.category_name
+        ORDER BY count DESC
+    </select>
+
+    <!-- 按日期统计流程实例创建数（最近 N 天） -->
+    <select id="dailyInstanceStats" resultType="com.cqcnihao.bigx.flow.vo.FlowStatisticsVO$DateStat">
+        SELECT
+            DATE(create_time) AS date,
+            COUNT(*) AS count
+        FROM flow_instance
+        WHERE deleted = 0
+          AND create_time &gt;= DATE_SUB(CURDATE(), INTERVAL #{days} DAY)
+        GROUP BY DATE(create_time)
+        ORDER BY date ASC
+    </select>
+
+    <!-- 按日期统计任务完成数（最近 N 天） -->
+    <select id="dailyTaskStats" resultType="com.cqcnihao.bigx.flow.vo.FlowStatisticsVO$DateStat">
+        SELECT
+            DATE(end_time) AS date,
+            COUNT(*) AS count
+        FROM flow_task
+        WHERE deleted = 0
+          AND status = 0
+          AND end_time &gt;= DATE_SUB(CURDATE(), INTERVAL #{days} DAY)
+        GROUP BY DATE(end_time)
+        ORDER BY date ASC
+    </select>
+
+    <!-- 热门流程排行（按实例数降序） -->
+    <select id="hotProcessRanking" resultType="com.cqcnihao.bigx.flow.vo.FlowStatisticsVO$ProcessRank">
+        SELECT
+            fi.flow_definition_id AS flowDefinitionId,
+            fd.flow_name AS flowName,
+            fd.category AS category,
+            COUNT(*) AS instanceCount
+        FROM flow_instance fi
+        INNER JOIN flow_definition fd ON fi.flow_definition_id = fd.id AND fd.deleted = 0
+        WHERE fi.deleted = 0
+        GROUP BY fi.flow_definition_id, fd.flow_name, fd.category
+        ORDER BY instanceCount DESC
+        LIMIT #{top}
+    </select>
+
+    <!-- 审批人工作量统计 -->
+    <select id="assigneeWorkload" resultType="com.cqcnihao.bigx.flow.vo.FlowStatisticsVO$AssigneeWorkload">
+        SELECT
+            t.assignee AS assignee,
+            t.assignee_name AS assigneeName,
+            SUM(CASE WHEN t.status = 0 THEN 1 ELSE 0 END) AS completedCount,
+            SUM(CASE WHEN t.status IN (1, 2) THEN 1 ELSE 0 END) AS pendingCount,
+            AVG(CASE WHEN t.status = 0 AND t.duration IS NOT NULL THEN t.duration ELSE NULL END) AS avgDuration
+        FROM flow_task t
+        WHERE t.deleted = 0
+          AND t.assignee IS NOT NULL
+          AND t.assignee != ''
+        GROUP BY t.assignee, t.assignee_name
+        ORDER BY completedCount DESC
+    </select>
+
+    <!-- 计算平均流程耗时（毫秒） -->
+    <select id="avgProcessDuration" resultType="java.lang.Long">
+        SELECT AVG(duration)
+        FROM flow_instance
+        WHERE deleted = 0
+          AND status = 0
+          AND duration IS NOT NULL
+    </select>
+
+    <!-- 计算平均任务耗时（毫秒） -->
+    <select id="avgTaskDuration" resultType="java.lang.Long">
+        SELECT AVG(duration)
+        FROM flow_task
+        WHERE deleted = 0
+          AND status = 0
+          AND duration IS NOT NULL
+    </select>
+
+</mapper>

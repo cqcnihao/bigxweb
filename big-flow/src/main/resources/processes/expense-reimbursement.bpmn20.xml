@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="http://www.bigweb.com/flow"
+             id="expense-reimbursement-def">
+
+    <process id="expense-reimbursement" name="报销审批流程" isExecutable="true">
+
+        <!-- 开始事件 -->
+        <startEvent id="startEvent" name="提交报销"/>
+
+        <!-- 直属主管审批 -->
+        <userTask id="supervisorApproval" name="直属主管审批"
+                  flowable:assignee="${initiator}">
+            <documentation>审批报销金额合理性</documentation>
+        </userTask>
+
+        <!-- 金额网关 -->
+        <exclusiveGateway id="amountGateway" name="金额判断"/>
+
+        <!-- 财务经理审批（>5000） -->
+        <userTask id="financeManagerApproval" name="财务经理审批">
+            <documentation>大额报销需财务经理审批</documentation>
+        </userTask>
+
+        <!-- 总经理审批（>50000） -->
+        <userTask id="ceoApproval" name="总经理审批">
+            <documentation>超大额报销需总经理审批</documentation>
+        </userTask>
+
+        <!-- 财务打款 -->
+        <userTask id="financePayment" name="财务打款">
+            <documentation>财务完成打款操作</documentation>
+        </userTask>
+
+        <!-- 结束事件 -->
+        <endEvent id="approvedEnd" name="报销完成"/>
+        <endEvent id="rejectedEnd" name="报销驳回"/>
+
+        <!-- 连线 -->
+        <sequenceFlow id="flow1" sourceRef="startEvent" targetRef="supervisorApproval"/>
+        <sequenceFlow id="flow2" sourceRef="supervisorApproval" targetRef="amountGateway"/>
+
+        <!-- 金额判断分支 -->
+        <sequenceFlow id="flow_small" sourceRef="amountGateway" targetRef="financePayment">
+            <conditionExpression xsi:type="tFormalExpression"
+                xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${amount &lt;= 5000}</conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_medium" sourceRef="amountGateway" targetRef="financeManagerApproval">
+            <conditionExpression xsi:type="tFormalExpression"
+                xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${amount &gt; 5000 and amount &lt;= 50000}</conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_large" sourceRef="amountGateway" targetRef="ceoApproval">
+            <conditionExpression xsi:type="tFormalExpression"
+                xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${amount &gt; 50000}</conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="flow3" sourceRef="financeManagerApproval" targetRef="financePayment"/>
+        <sequenceFlow id="flow4" sourceRef="ceoApproval" targetRef="financePayment"/>
+        <sequenceFlow id="flow5" sourceRef="financePayment" targetRef="approvedEnd"/>
+
+    </process>
+</definitions>

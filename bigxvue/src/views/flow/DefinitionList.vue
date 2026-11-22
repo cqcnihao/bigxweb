@@ -99,7 +99,7 @@ const formData = ref({ id: null, name: '', key: '', category: '', description: '
 async function loadData() {
   loading.value = true
   try {
-    const res = await getDefPage({ current: queryForm.value.pageNum, size: queryForm.value.pageSize, name: queryForm.value.name })
+    const res = await getDefPage({ pageNum: queryForm.value.pageNum, pageSize: queryForm.value.pageSize, name: queryForm.value.name })
     const data = res.data || {}
     tableData.value = data.records || data.list || []
     total.value = data.total || 0

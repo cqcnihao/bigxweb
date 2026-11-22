@@ -102,8 +102,8 @@ async function loadData() {
   loading.value = true
   try {
     const res = await getTaskPage({
-      current: queryForm.value.pageNum,
-      size: queryForm.value.pageSize,
+      pageNum: queryForm.value.pageNum,
+      pageSize: queryForm.value.pageSize,
       type: activeTab.value
     })
     const data = res.data || {}

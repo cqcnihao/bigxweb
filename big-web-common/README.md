@@ -33,6 +33,7 @@ big-web-common (Web 通用配置) ← 新模块
 
 | 功能 | 说明 | 位置 |
 |------|------|------|
+| **多数据源动态路由** | 手写动态数据源自动配置，支持 `spring.datasource.dynamic.*` 多库切换 | `datasource/DynamicDataSourceAutoConfiguration.java` |
 | **CORS 跨域配置** | 统一处理跨域请求 | `config/CorsConfig.java` |
 | **Web MVC 配置** | 注册全局拦截器 | `config/WebMvcConfig.java` |
 | **TraceId 拦截器** | 链路追踪 | 继承自 `big-utils` |
@@ -212,6 +213,100 @@ X-Trace-Id: abc123def456...
 ```
 2026-04-27 10:30:00 INFO  c.c.web.controller.UserController:25 abc123de 查询用户信息
 ```
+
+### 4. 动态数据源配置
+
+`big-web-common` 内置了手写的动态数据源自动配置，支持一个应用连接多个数据库，按 Mapper 层的 `@DS` 注解（或默认 primary）路由到不同数据源。
+
+#### 自动配置注册
+
+Spring Boot 3.x 的自动配置类**必须**在 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` 中显式声明，不能仅靠 `@Configuration` 注解——因为自动配置类位于 jar 包内，不在任何业务模块的 `@SpringBootApplication` 扫描路径下。
+
+当前注册的自动配置类：
+
+```
+big-web-common/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports
+---
+com.cqcnihao.bigx.web.common.config.CorsAutoConfiguration
+com.cqcnihao.bigx.web.common.config.WebMvcAutoConfiguration
+com.cqcnihao.bigx.web.common.datasource.DynamicDataSourceAutoConfiguration   ← 动态数据源
+```
+
+#### 业务模块 yml 配置
+
+每个使用动态数据源的业务模块必须同时做两件事：
+
+**① 排除 Spring Boot 原生 DataSource 自动配置**（否则会和手写配置打架）：
+
+```yaml
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+```
+
+**② 声明动态数据源**：
+
+```yaml
+spring:
+  datasource:
+    dynamic:
+      primary: business       # 默认路由的数据源名
+      strict: true            # 找不到指定数据源时是否报错（true=报错，false=回退 primary）
+      datasource:
+        business:
+          type: com.alibaba.druid.pool.DruidDataSource
+          driver-class-name: com.mysql.cj.jdbc.Driver
+          url: jdbc:mysql://127.0.0.1:3306/big_business?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+          username: cqcnihao
+          password: cqcnihao
+        auth:
+          type: com.alibaba.druid.pool.DruidDataSource
+          driver-class-name: com.mysql.cj.jdbc.Driver
+          url: jdbc:mysql://127.0.0.1:3306/cqc_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+          username: cqcnihao
+          password: cqcnihao
+```
+
+#### Mapper 层使用
+
+不指定 `@DS` 时自动走 `primary` 数据源；需要切换时标注在 Mapper 接口或 Service 方法上：
+
+```java
+// 默认走 primary（business）
+public interface OrderMapper extends BaseMapper<Order> { }
+
+// 指定走 auth 库
+@DS("auth")
+public interface UserMapper extends BaseMapper<User> { }
+```
+
+> `@DS` 注解可以标注在 Mapper 接口、Mapper 方法、Service 类、Service 方法上，就近原则。
+
+#### 架构原理
+
+```
+业务模块 yml                    big-web-common                       Spring 容器
+─────────────────               ────────────────                      ──────────
+spring.datasource.dynamic.*  →  DynamicDataSourceProperties        →  绑定配置到对象
+                                 →  构造 DruidDataSource 实例
+                                 →  包装为 DynamicRoutingDataSource → 注册为 DataSource Bean
+                                                                    → MyBatis-Plus 自动注入
+```
+
+`DynamicRoutingDataSource` 继承 `AbstractRoutingDataSource`，在 `determineCurrentLookupKey()` 中读取当前线程的数据源 key（由 `@DS` 注解 + AOP 拦截器写入 ThreadLocal），实现运行时切换。
+
+#### 新增模块启用清单
+
+新建一个使用动态数据源的业务模块，按以下步骤逐一完成：
+
+| 序号 | 操作 | 说明 |
+|------|------|------|
+| ① | pom 引入 `big-web-common` + `mybatis-plus-spring-boot3-starter` + `druid-spring-boot-3-starter` | 基础依赖 |
+| ② | `application.yml` 加 `spring.autoconfigure.exclude: DataSourceAutoConfiguration` | 必加，否则 Bean 冲突 |
+| ③ | `application.yml` 加 `spring.datasource.dynamic.*` 多库配置 | 至少一个 primary |
+| ④ | 启动类加 `@MapperScan("com.xxx.xxx.mapper")` | **精确到 mapper 子包**，不要写父包 |
+| ⑤ | Mapper 接口按需加 `@DS("库名")` | 不标则走 primary |
 
 ---
 
@@ -397,6 +492,48 @@ logging:
 2. ✅ 确认没有路径冲突
 3. ✅ 确认请求路径正确：`/api/base/health`
 
+### Q4: 启动报错 Property 'sqlSessionFactory' or 'sqlSessionTemplate' are required
+
+**症状**：应用启动到 MyBatis-Plus 扫描 Mapper 阶段时报错，容器里没有 DataSource Bean。
+
+**根因**：`DynamicDataSourceAutoConfiguration` 没有被注册到 Spring Boot 自动配置文件。
+
+**检查清单**：
+1. ✅ 打开 `big-web-common/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`，确认最后一行有 `com.cqcnihao.bigx.web.common.datasource.DynamicDataSourceAutoConfiguration`
+2. ✅ 修改后记得 `mvn -o -pl big-web-common install`，否则业务模块还是拉的旧 jar
+3. ✅ 确认业务模块 `application.yml` 的 `spring.datasource.dynamic.*` 配置了至少一个数据源
+
+### Q5: 启动报错 NoUniqueBeanDefinitionException — DataSource
+
+**症状**：容器里有两个 DataSource Bean，Spring 不知道注入哪个。
+
+**根因**：业务模块没有排除 Spring Boot 原生的 `DataSourceAutoConfiguration`，于是 Boot 尝试用不存在的单库配置创建一个 DataSource，同时 `DynamicDataSourceAutoConfiguration` 又创建了一个动态的——两个 Bean 撞了。
+
+**修复**：
+
+```yaml
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+```
+
+### Q6: @MapperScan 范围太宽导致 Bean 冲突
+
+**症状**：`NoUniqueBeanDefinitionException`，冲突的 Bean 是某个 Service 接口名 + `Impl`，比如 `flowWebhookServiceImpl` vs `flowWebhookService`。
+
+**根因**：`@MapperScan` 的 value 写了父包（比如 `com.cqcnihao.bigx`），MyBatis-Plus 默认不指定 `annotationClass` 时会把包下所有接口都注册成 Mapper Bean——于是 Service 接口也被注册了一份，和 `@Service` 的实现类同名打架。
+
+**修复**：把 `@MapperScan` 精确限定到 Mapper 子包：
+
+```java
+// ❌ 错误：扫整个父包
+@MapperScan("com.cqcnihao.bigx")
+
+// ✅ 正确：只扫 Mapper 包
+@MapperScan("com.cqcnihao.bigx.flow.mapper")
+```
+
 ---
 
 ## 📈 后续规划
@@ -425,8 +562,8 @@ logging:
 
 **维护人员**：Bigweb Team  
 **联系方式**：support@cqcnihao.com  
-**文档版本**：v1.0.0  
-**最后更新**：2026-04-27
+**文档版本**：v1.1.0  
+**最后更新**：2026-11-22
 
 ---
 

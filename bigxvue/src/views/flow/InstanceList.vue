@@ -105,7 +105,7 @@ async function loadData() {
   loading.value = true
   try {
     const res = await getInstPage({
-      current: queryForm.value.pageNum, size: queryForm.value.pageSize,
+      pageNum: queryForm.value.pageNum, pageSize: queryForm.value.pageSize,
       name: queryForm.value.name, status: queryForm.value.status
     })
     const data = res.data || {}
