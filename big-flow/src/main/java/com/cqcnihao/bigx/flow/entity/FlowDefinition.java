@@ -1,6 +1,8 @@
 package com.cqcnihao.bigx.flow.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
@@ -30,11 +32,15 @@ public class FlowDefinition implements Serializable {
     /**
      * 流程编码（唯一）
      */
+    @NotBlank(message = "流程编码不能为空")
+    @Size(max = 100, message = "流程编码长度不能超过100个字符")
     private String flowCode;
 
     /**
      * 流程名称
      */
+    @NotBlank(message = "流程名称不能为空")
+    @Size(max = 200, message = "流程名称长度不能超过200个字符")
     private String flowName;
 
     /**

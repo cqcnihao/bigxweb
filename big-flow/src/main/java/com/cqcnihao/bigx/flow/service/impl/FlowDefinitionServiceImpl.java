@@ -114,7 +114,16 @@ public class FlowDefinitionServiceImpl extends AbstractRepository<FlowDefinition
     @Override
     @Transactional(rollbackFor = Exception.class)
     public FlowDefinition create(FlowDefinition definition) {
-        // 检查流程编码是否已存在
+        if (definition == null) {
+            throw new BusinessException("400", "流程定义不能为空");
+        }
+        if (definition.getFlowCode() == null || definition.getFlowCode().isBlank()) {
+            throw new BusinessException("400", "流程编码不能为空");
+        }
+        if (definition.getFlowName() == null || definition.getFlowName().isBlank()) {
+            throw new BusinessException("400", "流程名称不能为空");
+        }
+
         LambdaQueryWrapper<FlowDefinition> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(FlowDefinition::getFlowCode, definition.getFlowCode());
         long count = count(wrapper);
@@ -122,12 +131,10 @@ public class FlowDefinitionServiceImpl extends AbstractRepository<FlowDefinition
             throw new BusinessException("409", "流程编码已存在: " + definition.getFlowCode());
         }
         
-        // 设置初始状态
-        definition.setStatus(0); // 草稿
+        definition.setStatus(0);
         definition.setVersion(1);
         definition.setDeleted(0);
         
-        // 保存
         save(definition);
         
         log.info("创建流程定义成功: id={}, flowCode={}", definition.getId(), definition.getFlowCode());
@@ -138,13 +145,15 @@ public class FlowDefinitionServiceImpl extends AbstractRepository<FlowDefinition
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(cacheNames = "flowDefinition", key = "#definition.id")
     public FlowDefinition update(FlowDefinition definition) {
-        // 检查是否存在
+        if (definition == null || definition.getId() == null) {
+            throw new BusinessException("400", "流程定义ID不能为空");
+        }
+
         FlowDefinition existing = getById(definition.getId());
         if (existing == null) {
             throw new BusinessException("404", "流程定义不存在");
         }
         
-        // 更新
         updateById(definition);
         
         log.info("更新流程定义成功: id={}", definition.getId());
