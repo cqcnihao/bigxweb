@@ -95,7 +95,7 @@ public class YourWebApplication {
 ✅ 请求日志记录  
 ✅ 健康检查接口 `/api/base/health`  
 ✅ 服务信息接口 `/api/base/info`  
-✅ **分页参数自动兼容**（`current/size`、`page/limit`、`pageNum/pageSize` 任选）  
+✅ **分页参数全量统一**（前后端 Controller / Vue 全部使用 `pageNum` / `pageSize`）  
 ✅ **动态数据源启动守卫**（没排除 `DataSourceAutoConfiguration` 直接 fail-fast）  
 ✅ **@MapperScan 范围检测**（扫描到非 mapper 包的 Mapper 类型 Bean 自动 warn）  
 ✅ jar 包级 defaults yml 自动加载（`web-common-defaults.yml` / `mybatis-plus-defaults.yml` / `druid-defaults.yml` / `redis-defaults.yml` / `knife4j-defaults.yml` / `actuator-defaults.yml`）
@@ -127,20 +127,20 @@ spring:
 
 如果业务模块的 `@MapperScan` 范围写宽了（比如 `@MapperScan("com.cqcnihao.bigx")` 而不是精确的 `@MapperScan("com.cqcnihao.bigx.xxx.mapper")`），导致 Service 接口被误注册成 Mapper Bean——**启动时自动扫描所有 Bean，发现非 mapper 包的 Mapper 类型 Bean 会打 `WARN` 日志提醒**。
 
-### 分页参数名自动兼容
+### 分页参数规范
 
-新增 `PageParamAliasFilter`（`FilterRegistrationAutoConfiguration` 自动注册），将以下别名自动映射：
+**全项目统一使用 `pageNum` / `pageSize`**：
 
-| 前端写法 | 后端接收 |
-|---------|---------|
-| `current` | `pageNum` |
-| `page` | `pageNum` |
-| `size` | `pageSize` |
-| `limit` | `pageSize` |
-| `pageNum` | `pageNum`（直通） |
-| `pageSize` | `pageSize`（直通） |
+- 后端所有业务 Controller 的 `@RequestParam` 必须显式指定：
+  ```java
+  @RequestParam(value = "pageNum", defaultValue = "1") long pageNum
+  @RequestParam(value = "pageSize", defaultValue = "10") long pageSize
+  ```
+  **注意 Boot 4.x 不再自动从形参名推断 HTTP 参数名**，必须显式写 `value`。
 
-**前端想按 MyBatis-Plus 风格写 `current/size` 或按后端 Controller 风格写 `pageNum/pageSize` 都行，不再需要对齐。**
+- 前端所有 Vue 页面的 `ref/reactive` 分页对象、`el-pagination` 绑定、API 传参统一使用 `pageNum/pageSize`。
+
+**历史**：第十五/十六次排查时前端用 `current/size`、后端用 `pageNum/pageSize`，一度写了 `PageParamAliasFilter` 做兼容。全量对齐后已删除该 Filter，保持代码干净。
 
 ### jar 包 defaults yml 自动加载
 
@@ -616,8 +616,8 @@ spring:
 
 **维护人员**：Bigweb Team  
 **联系方式**：support@cqcnihao.com  
-**文档版本**：v1.2.0  
-**最后更新**：2026-11-22（新增工程规范自动守卫章节，固化 5 个人肉易漏的规范）
+**文档版本**：v1.2.1  
+**最后更新**：2026-11-22（分页参数规范：前后端全量统一 pageNum/pageSize，删除 PageParamAliasFilter 兼容层；新增 Boot 4.x @RequestParam 显式 value 说明）
 
 ---
 
