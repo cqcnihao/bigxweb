@@ -118,5 +118,19 @@ logging:
     path: ./logs/big-quartz
   level:
     com.cqcnihao.bigx.quartz: DEBUG
+    # Mapper 交给 p6spy 统一输出 SQL，避免 Preparing/Parameters 双重打印
+    com.cqcnihao.bigx.quartz.mapper: INFO
     org.quartz: INFO
     com.baomidou.mybatisplus: INFO
+    p6spy: INFO
+
+# p6spy SQL 打印（big-flow 经 web-common-defaults.yml import 自动获得，此处手动对齐）
+# 生产环境可用环境变量 P6SPY_ENABLED=false 关闭
+decorator:
+  datasource:
+    enabled: ${P6SPY_ENABLED:true}
+    p6spy:
+      enable-logging: true
+      logging: slf4j
+      multiline: true
+      log-format: "%(currentTime)|%(executionTime)|%(category)|connection=%(connectionId)|%(sqlSingleLine)"

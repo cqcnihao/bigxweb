@@ -8,6 +8,8 @@ server:
   port: 8097
 
 spring:
+  aop:
+    proxy-target-class: true
   application:
     name: big-flow
   autoconfigure:
@@ -126,6 +128,23 @@ sa-token:
 gateway:
   validation:
     secret: ${GATEWAY_VALIDATION_SECRET:dev-gateway-secret-do-not-use-in-prod}
+    exclude-paths:
+      - /swagger-resources/**
+      - /v3/api-docs/**
+      - /v3/api-docs/swagger-config
+      - /swagger-ui.html
+      - /swagger-ui/**
+      - /doc.html
+      - /webjars/**
+      - /druid/**
+      - /flowable-ui-*
+      - /flowable-ui-*/**
+
+springdoc:
+  swagger-ui:
+    server-url: ${SWAGGER_SERVER_URL:https://localhost:8443}
+  api-docs:
+    path: /v3/api-docs
 
 big:
   web:
@@ -178,8 +197,11 @@ management:
 logging:
   level:
     com.cqcnihao: DEBUG
+    # Mapper 交给 p6spy 统一输出 SQL，避免 Preparing/Parameters 双重打印
+    com.cqcnihao.bigx.flow.mapper: INFO
     org.flowable: INFO
     cn.dev33.sa-token: DEBUG
+    p6spy: INFO
 
 # 娴佺▼涓績鑷畾涔夐厤缃?
 flow:
