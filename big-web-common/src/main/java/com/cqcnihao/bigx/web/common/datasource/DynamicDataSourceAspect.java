@@ -1,5 +1,6 @@
 package com.cqcnihao.bigx.web.common.datasource;
 
+import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
@@ -8,14 +9,19 @@ import org.springframework.core.annotation.Order;
 
 import java.lang.reflect.Method;
 
+@Slf4j
 @Aspect
 @Order(-1)
 public class DynamicDataSourceAspect {
 
-    @Around("@within(com.cqcnihao.bigx.web.common.datasource.DS) || @annotation(com.cqcnihao.bigx.web.common.datasource.DS)")
+    @Around("@within(com.cqcnihao.bigx.web.common.datasource.DS) "
+            + "|| @annotation(com.cqcnihao.bigx.web.common.datasource.DS) "
+            + "|| execution(* com.cqcnihao.bigx..mapper..*.*(..))")
     public Object around(ProceedingJoinPoint pjp) throws Throwable {
         MethodSignature sig = (MethodSignature) pjp.getSignature();
         Method method = sig.getMethod();
+        String className = method.getDeclaringClass().getName();
+        String methodName = method.getName();
 
         DS ds = method.getAnnotation(DS.class);
         if (ds == null) {
@@ -25,13 +31,21 @@ public class DynamicDataSourceAspect {
             ds = findDsOnClass(pjp.getThis().getClass());
         }
 
+        log.debug("[DynamicDataSourceAspect] >>> {}.{}, methodAnno={}, classAnno={}, foundDs={}",
+                className, methodName,
+                method.getAnnotation(DS.class),
+                method.getDeclaringClass().getAnnotation(DS.class),
+                ds != null ? ds.value() : "NULL");
+
         if (ds != null) {
             DynamicDataSourceContextHolder.setDataSource(ds.value());
         }
         try {
             return pjp.proceed();
         } finally {
-            DynamicDataSourceContextHolder.clearDataSource();
+            if (ds != null) {
+                DynamicDataSourceContextHolder.clearDataSource();
+            }
         }
     }
 

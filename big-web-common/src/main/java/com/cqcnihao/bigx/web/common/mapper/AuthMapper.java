@@ -5,6 +5,7 @@ import org.apache.ibatis.annotations.Select;
 import com.cqcnihao.bigx.web.common.datasource.DS;
 
 import java.util.List;
+
 @DS("auth")
 @Mapper
 public interface AuthMapper {
