@@ -43,8 +43,8 @@ public class OperationLogAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public OperationLogAspect operationLogAspect(OperationLogService operationLogService,
-                                                 ObjectProvider<tools.jackson.databind.ObjectMapper> objectMapperProvider) {
-        return new OperationLogAspect(operationLogService, objectMapperProvider);
+    public OperationLogAspect operationLogAspect(OperationLogService operationLogService) {
+        // Q5：ObjectMapper 统一由公共 JsonUtil 管理，切面不再单独注入
+        return new OperationLogAspect(operationLogService);
     }
 }

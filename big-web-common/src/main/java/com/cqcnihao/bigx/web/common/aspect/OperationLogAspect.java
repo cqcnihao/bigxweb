@@ -4,7 +4,7 @@ import com.cqcnihao.bigx.common.Result;
 import com.cqcnihao.bigx.web.common.annotation.OperationLog;
 import com.cqcnihao.bigx.web.common.entity.OperationLogEntity;
 import com.cqcnihao.bigx.web.common.service.OperationLogService;
-import tools.jackson.databind.ObjectMapper;
+import com.cqcnihao.bigx.web.common.util.JsonUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -12,7 +12,6 @@ import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.slf4j.MDC;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -45,7 +44,6 @@ public class OperationLogAspect {
     private static final int MAX_HEADERS_LENGTH = 2000;
 
     private final OperationLogService operationLogService;
-    private final ObjectMapper objectMapper;
 
     @Value("${spring.application.name:WebOpp}")
     private String serviceName;
@@ -53,11 +51,8 @@ public class OperationLogAspect {
     @Value("${audit.log.enabled:true}")
     private boolean auditEnabled;
 
-    public OperationLogAspect(OperationLogService operationLogService,
-                              ObjectProvider<ObjectMapper> objectMapperProvider) {
+    public OperationLogAspect(OperationLogService operationLogService) {
         this.operationLogService = operationLogService;
-        ObjectMapper existing = objectMapperProvider.getIfAvailable();
-        this.objectMapper = existing != null ? existing : new ObjectMapper();
     }
 
     @Around("@annotation(com.cqcnihao.bigx.web.common.annotation.OperationLog)")
@@ -254,12 +249,8 @@ public class OperationLogAspect {
     }
 
     private String toJson(Object obj) {
-        if (obj == null) return null;
-        try {
-            return objectMapper.writeValueAsString(obj);
-        } catch (Exception e) {
-            return obj.toString();
-        }
+        // Q5：统一使用公共 JsonUtil（复用容器 ObjectMapper，静态兜底一份共享实例）
+        return JsonUtil.toJson(obj);
     }
 
     private String truncate(String str, int maxLen) {

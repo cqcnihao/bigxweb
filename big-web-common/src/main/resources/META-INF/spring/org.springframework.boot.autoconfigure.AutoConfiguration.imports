@@ -11,5 +11,6 @@ com.cqcnihao.bigx.web.common.config.OperationLogAutoConfiguration
 com.cqcnihao.bigx.web.common.advice.ResultResponseAdvice
 com.cqcnihao.bigx.web.common.filter.XssFilter
 com.cqcnihao.bigx.web.common.filter.GatewayValidationFilter
+com.cqcnihao.bigx.web.common.util.SharedObjectMapperInitializer
 com.cqcnihao.bigx.web.common.health.DatabaseHealthIndicator
 com.cqcnihao.bigx.web.common.health.RedisHealthIndicator

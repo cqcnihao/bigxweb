@@ -5,8 +5,11 @@ import com.cqcnihao.bigx.common.Result;
 import org.springframework.core.MethodParameter;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.AbstractJacksonHttpMessageConverter;
 import org.springframework.http.converter.HttpMessageConverter;
+import org.springframework.http.converter.json.AbstractJackson2HttpMessageConverter;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -18,6 +21,9 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
  * 排除以下情况：
  * - 返回类型已是 {@link IResult} 实现（Result、ApiResponse 等，避免重复包装）
  * - 方法标注 @IgnoreResultWrapper（可选注解）
+ * - 非 JSON 转换器（ByteArrayHttpMessageConverter / ResourceHttpMessageConverter 等，
+ *   文件下载、SSE 等二进制/流式响应）——包装成 Result 后与已按声明类型选定的转换器不匹配，
+ *   会触发 ClassCastException（如 byte[] 端点拿到 Result）
  * <p>
  * 注意：本 Advice 必须<b>先于</b> big-Encrypt 的 SmEncryptResponseBodyAdvice 执行
  * （先包装成 Result，再由加密 Advice 加密 data 部分），否则会先加密再被包装一层，前端解不出来。
@@ -31,7 +37,18 @@ public class ResultResponseAdvice implements ResponseBodyAdvice<Object> {
 
     @Override
     public boolean supports(MethodParameter returnType, Class<? extends HttpMessageConverter<?>> converterType) {
-        return !IResult.class.isAssignableFrom(returnType.getParameterType());
+        // 非 JSON 转换器（二进制/流式响应）直接放行，与 SmEncryptResponseBodyAdvice 的豁免策略对齐
+        boolean isJackson = AbstractJackson2HttpMessageConverter.class.isAssignableFrom(converterType)
+                || AbstractJacksonHttpMessageConverter.class.isAssignableFrom(converterType);
+        if (!isJackson) {
+            return false;
+        }
+        Class<?> type = returnType.getParameterType();
+        // 二进制 body（经 ResponseEntity<byte[]> / Resource 返回）同样放行
+        if (byte[].class == type || Resource.class.isAssignableFrom(type)) {
+            return false;
+        }
+        return !IResult.class.isAssignableFrom(type);
     }
 
     @Override
@@ -41,6 +58,10 @@ public class ResultResponseAdvice implements ResponseBodyAdvice<Object> {
                                   ServerHttpRequest request, ServerHttpResponse response) {
         if (body == null) {
             return Result.success();
+        }
+        // 防御：非 JSON 转换器场景下 body 不应包装（supports 已放行，此处兜底）
+        if (body instanceof byte[] || body instanceof Resource) {
+            return body;
         }
         return Result.success(body);
     }

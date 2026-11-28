@@ -100,7 +100,10 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public Result<Void> handleHttpRequestMethodNotSupportedException(HttpRequestMethodNotSupportedException e) {
-        String message = "不支持 " + e.getMethod() + " 请求，支持的请求方法: " + e.getSupportedMethods();
+        // getSupportedMethods() 是数组，需转可读字符串（否则打印成 [Ljava.lang.String;@xxx）
+        String[] methods = e.getSupportedMethods();
+        String supported = methods == null ? "未知" : String.join(", ", methods);
+        String message = "不支持 " + e.getMethod() + " 请求，支持的请求方法: " + supported;
         log.warn(message);
         return Result.error(ResultCode.BAD_REQUEST.getCode(), message);
     }

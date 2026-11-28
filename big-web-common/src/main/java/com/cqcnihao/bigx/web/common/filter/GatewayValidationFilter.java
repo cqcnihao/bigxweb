@@ -2,6 +2,7 @@ package com.cqcnihao.bigx.web.common.filter;
 
 import com.cqcnihao.bigx.common.Result;
 import com.cqcnihao.bigx.web.common.config.GatewayValidationProperties;
+import com.cqcnihao.bigx.web.common.util.JsonUtil;
 import cn.dev33.satoken.SaManager;
 import cn.dev33.satoken.stp.StpUtil;
 import jakarta.annotation.PostConstruct;
@@ -18,7 +19,6 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
-import tools.jackson.databind.ObjectMapper;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -39,17 +39,13 @@ public class GatewayValidationFilter extends OncePerRequestFilter {
     private static final String HEADER_GATEWAY_SIGN = "X-Gateway-Sign";
 
     private final GatewayValidationProperties properties;
-    private final ObjectMapper objectMapper;
     private final Environment environment;
     private final AntPathMatcher pathMatcher = new AntPathMatcher();
 
     public GatewayValidationFilter(GatewayValidationProperties properties,
-                                   ObjectProvider<ObjectMapper> objectMapperProvider,
                                    Environment environment) {
         this.properties = properties;
         this.environment = environment;
-        ObjectMapper existing = objectMapperProvider.getIfAvailable();
-        this.objectMapper = existing != null ? existing : new ObjectMapper();
     }
 
     private static final String SECRET_PLACEHOLDER = "REPLACE_ME_IN_PROD_GATEWAY_SECRET";
@@ -245,7 +241,8 @@ public class GatewayValidationFilter extends OncePerRequestFilter {
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         Result<?> result = Result.error(String.valueOf(status), message);
-        response.getWriter().write(objectMapper.writeValueAsString(result));
+        // Q5：统一使用公共 JsonUtil（复用容器 ObjectMapper，静态兜底一份共享实例）
+        response.getWriter().write(JsonUtil.toJson(result));
     }
 
     private String getClientIp(HttpServletRequest request) {
