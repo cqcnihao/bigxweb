@@ -6,7 +6,7 @@
         <div class="toolbar">
           <el-input v-model="query.templateName" placeholder="模板名称" clearable style="width: 180px" @keyup.enter="handleSearch" @clear="handleSearch" />
           <el-input v-model="query.category" placeholder="分类" clearable style="width: 140px" @keyup.enter="handleSearch" @clear="handleSearch" />
-          <el-button type="primary" :icon="Plus" @click="openDialog()">新增</el-button>
+          <el-button v-if="authStore.hasPermission('flow:template:create')" type="primary" :icon="Plus" @click="openDialog()">新增</el-button>
         </div>
       </div>
     </template>
@@ -21,8 +21,8 @@
       <el-table-column prop="createTime" label="创建时间" width="170" />
       <el-table-column label="操作" width="160" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="openDialog(row)">编辑</el-button>
-          <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+          <el-button v-if="authStore.hasPermission('flow:template:update')" link type="primary" @click="openDialog(row)">编辑</el-button>
+          <el-button v-if="authStore.hasPermission('flow:template:delete')" link type="danger" @click="handleDelete(row)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -47,6 +47,8 @@
 import { ref, onMounted } from 'vue'
 import { Plus } from '@element-plus/icons-vue'
 import { getTplPage, createTpl, updateTpl, deleteTpl } from '@/api/flow'
+import { useAuthStore } from '@/stores/auth'
+const authStore = useAuthStore()
 
 const loading = ref(false)
 const tableData = ref([])

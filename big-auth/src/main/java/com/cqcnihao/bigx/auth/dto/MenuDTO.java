@@ -29,6 +29,10 @@ public class MenuDTO implements Serializable {
     @Size(max = 64, message = "菜单名称长度不能超过 64 位")
     private String title;
 
+    /** 菜单编码：新增时可留空（后端自动生成），编辑时可修改但需唯一 */
+    @Size(max = 64, message = "菜单编码长度不能超过 64 位")
+    private String menuCode;
+
     @Size(max = 256, message = "路由路径长度不能超过 256 位")
     private String path;
 
@@ -50,4 +54,7 @@ public class MenuDTO implements Serializable {
 
     /** 0-隐藏 1-显示 */
     private Integer visible;
+
+    /** 0-禁用 1-启用 */
+    private Integer status;
 }

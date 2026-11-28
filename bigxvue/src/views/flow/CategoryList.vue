@@ -1,11 +1,11 @@
-﻿<template>
+<template>
   <el-card shadow="never">
     <template #header>
       <div class="card-header">
         <span>流程分类</span>
         <div class="toolbar">
           <el-input v-model="query.keyword" placeholder="分类名称/编码" clearable style="width: 180px" @keyup.enter="loadData" @clear="loadData" />
-          <el-button type="primary" :icon="Plus" @click="openDialog()">新增</el-button>
+          <el-button v-if="authStore.hasPermission('flow:category:create')" type="primary" :icon="Plus" @click="openDialog()">新增</el-button>
         </div>
       </div>
     </template>
@@ -22,9 +22,9 @@
       </el-table-column>
       <el-table-column label="操作" width="180" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="openDialog(row)">编辑</el-button>
-          <el-button link :type="row.status === 1 ? 'warning' : 'success'" @click="toggleStatus(row)">{{ row.status === 1 ? '禁用' : '启用' }}</el-button>
-          <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+          <el-button v-if="authStore.hasPermission('flow:category:update')" link type="primary" @click="openDialog(row)">编辑</el-button>
+          <el-button v-if="authStore.hasPermission('flow:category:update')" link :type="row.status === 1 ? 'warning' : 'success'" @click="toggleStatus(row)">{{ row.status === 1 ? '禁用' : '启用' }}</el-button>
+          <el-button v-if="authStore.hasPermission('flow:category:delete')" link type="danger" @click="handleDelete(row)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -48,6 +48,8 @@
 import { ref, onMounted } from 'vue'
 import { Plus } from '@element-plus/icons-vue'
 import { getCategoryList, createCategory, updateCategory, deleteCategory, updateCategoryStatus } from '@/api/flow'
+import { useAuthStore } from '@/stores/auth'
+const authStore = useAuthStore()
 
 const loading = ref(false)
 const tableData = ref([])

@@ -1,6 +1,7 @@
 package com.cqcnihao.bigx.auth.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.cqcnihao.bigx.auth.dto.ConsistencyReportVO;
 import com.cqcnihao.bigx.auth.dto.PermDTO;
 import com.cqcnihao.bigx.auth.dto.PermVO;
 
@@ -25,4 +26,7 @@ public interface PermService {
 
     /** 删除权限（级联删除整棵子树 + 清理角色-权限绑定） */
     void delete(Long id);
+
+    /** 一致性巡检：悬空 perms / 孤儿权限码 / 重复绑定 / 角色双轨不匹配 */
+    ConsistencyReportVO consistency();
 }

@@ -31,4 +31,7 @@ public interface UserService {
 
     /** 重置密码为初始密码 admin123 */
     void resetPassword(Long userId);
+
+    /** 踢人下线（Sa-Token kickout，目标用户再次请求时收到"已被踢下线"） */
+    void kickout(Long userId);
 }

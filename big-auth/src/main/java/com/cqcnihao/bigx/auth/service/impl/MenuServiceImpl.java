@@ -4,8 +4,12 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cqcnihao.bigx.auth.dto.MenuDTO;
 import com.cqcnihao.bigx.auth.dto.MenuVO;
 import com.cqcnihao.bigx.auth.entity.SysMenu;
+import com.cqcnihao.bigx.auth.entity.SysPermission;
+import com.cqcnihao.bigx.auth.entity.SysRole;
 import com.cqcnihao.bigx.auth.entity.SysRoleMenu;
 import com.cqcnihao.bigx.auth.mapper.SysMenuMapper;
+import com.cqcnihao.bigx.auth.mapper.SysPermissionMapper;
+import com.cqcnihao.bigx.auth.mapper.SysRoleMapper;
 import com.cqcnihao.bigx.auth.mapper.SysRoleMenuMapper;
 import com.cqcnihao.bigx.auth.service.MenuService;
 import com.cqcnihao.bigx.core.exception.BusinessException;
@@ -37,6 +41,8 @@ public class MenuServiceImpl implements MenuService {
 
     private final SysMenuMapper menuMapper;
     private final SysRoleMenuMapper roleMenuMapper;
+    private final SysRoleMapper roleMapper;
+    private final SysPermissionMapper permissionMapper;
 
     @Override
     public List<MenuVO> tree() {
@@ -70,8 +76,11 @@ public class MenuServiceImpl implements MenuService {
         checkParentExists(dto.getParentId());
         SysMenu menu = new SysMenu();
         applyDto(menu, dto);
-        menu.setMenuCode(generateMenuCode(dto));
-        menu.setStatus(1);
+        checkPermsBinding(menu, null);
+        // menuCode 未填写时由后端生成，避免唯一键冲突
+        if (!StringUtils.hasText(menu.getMenuCode())) {
+            menu.setMenuCode(generateMenuCode(dto));
+        }
         menuMapper.insert(menu);
         log.info("新增菜单 {} (id={})", menu.getMenuName(), menu.getId());
         return toVO(menu);
@@ -95,6 +104,7 @@ public class MenuServiceImpl implements MenuService {
             }
         }
         applyDto(menu, dto);
+        checkPermsBinding(menu, menu.getId());
         menuMapper.updateById(menu);
         log.info("编辑菜单 {} (id={})", menu.getMenuName(), menu.getId());
         return toVO(menu);
@@ -121,17 +131,40 @@ public class MenuServiceImpl implements MenuService {
         if (roleId == null) {
             throw new BusinessException("400", "roleId 不能为空");
         }
-        // 内置 admin 角色绑定由种子数据维护，被覆盖后会导致系统失去管理员导航，禁止修改
+        // roleId 为 sys_role.id，需先解析为 roleCode（sys_role_menu 以 role_code 关联）
+        String roleCode = resolveRoleCode(roleId);
         Set<Long> wantedIds = menuIds == null ? Set.of()
                 : new HashSet<>(menuIds.stream().filter(Objects::nonNull).toList());
-        roleMenuMapper.delete(new LambdaQueryWrapper<SysRoleMenu>().eq(SysRoleMenu::getRoleCode, "admin"));
+        roleMenuMapper.delete(new LambdaQueryWrapper<SysRoleMenu>().eq(SysRoleMenu::getRoleCode, roleCode));
         for (Long menuId : wantedIds) {
             SysRoleMenu rm = new SysRoleMenu();
-            rm.setRoleCode("admin");
+            rm.setRoleCode(roleCode);
             rm.setMenuId(menuId);
             roleMenuMapper.insert(rm);
         }
-        log.info("角色 admin 分配菜单 {} 项", wantedIds.size());
+        log.info("角色 {} 分配菜单 {} 项", roleCode, wantedIds.size());
+    }
+
+    @Override
+    public List<Long> getAssignedMenuIds(Long roleId) {
+        if (roleId == null) {
+            throw new BusinessException("400", "roleId 不能为空");
+        }
+        String roleCode = resolveRoleCode(roleId);
+        return roleMenuMapper.selectList(
+                new LambdaQueryWrapper<SysRoleMenu>()
+                        .select(SysRoleMenu::getMenuId)
+                        .eq(SysRoleMenu::getRoleCode, roleCode))
+                .stream().map(SysRoleMenu::getMenuId).toList();
+    }
+
+    /** 根据 sys_role.id 解析 role_code */
+    private String resolveRoleCode(Long roleId) {
+        SysRole role = roleMapper.selectById(roleId);
+        if (role == null) {
+            throw new BusinessException("404", "角色不存在");
+        }
+        return role.getRoleCode();
     }
 
     // ------------------------------------------------------------------
@@ -176,6 +209,23 @@ public class MenuServiceImpl implements MenuService {
         }
     }
 
+    /**
+     * 强关联校验：菜单绑定权限码（perms）时，权限码必须已存在于 sys_permission。
+     * 重复绑定不在此拦截（同一动作多个 UI 入口共用一码属合理复用），由一致性巡检报告供人工甄别。
+     */
+    private void checkPermsBinding(SysMenu menu, Long selfId) {
+        if (!StringUtils.hasText(menu.getPerms())) {
+            return;
+        }
+        String code = menu.getPerms().trim();
+        menu.setPerms(code);
+        SysPermission perm = permissionMapper.selectOne(
+                new LambdaQueryWrapper<SysPermission>().eq(SysPermission::getPermCode, code));
+        if (perm == null) {
+            throw new BusinessException("400", "绑定权限码不存在: " + code + "，请先在权限码管理中创建");
+        }
+    }
+
     /** menu_code 唯一键生成：优先取路由路径派生（/auth/user → auth-user），否则 UUID 短码 */
     private String generateMenuCode(MenuDTO dto) {
         if (StringUtils.hasText(dto.getPath())) {
@@ -194,6 +244,11 @@ public class MenuServiceImpl implements MenuService {
         menu.setMenuType(dto.getType() == null ? 2 : dto.getType());
         menu.setSort(dto.getSort() == null ? 0 : dto.getSort());
         menu.setVisible(dto.getVisible() == null ? 1 : dto.getVisible());
+        menu.setStatus(dto.getStatus() == null ? 1 : dto.getStatus());
+        // menuCode 留空时保留原值/由 create 自动生成；编辑时允许显式修改
+        if (StringUtils.hasText(dto.getMenuCode())) {
+            menu.setMenuCode(dto.getMenuCode().trim());
+        }
     }
 
     private MenuVO toVO(SysMenu m) {
@@ -201,6 +256,7 @@ public class MenuServiceImpl implements MenuService {
         vo.setId(m.getId());
         vo.setParentId(m.getParentId());
         vo.setTitle(m.getMenuName());
+        vo.setMenuCode(m.getMenuCode());
         vo.setPath(m.getPath());
         vo.setComponent(m.getComponent());
         vo.setIcon(m.getIcon());
@@ -208,6 +264,7 @@ public class MenuServiceImpl implements MenuService {
         vo.setType(m.getMenuType());
         vo.setSort(m.getSort());
         vo.setVisible(m.getVisible());
+        vo.setStatus(m.getStatus());
         return vo;
     }
 }

@@ -25,6 +25,9 @@ public interface MenuService {
     /** 删除菜单（级联删除整棵子树 + 清理角色-菜单绑定） */
     void delete(Long id);
 
-    /** 角色分配菜单（全量覆盖；menuIds 为 sys_menu.id 列表；admin 角色不可修改） */
+    /** 角色分配菜单（全量覆盖；roleId 为 sys_role.id；menuIds 为 sys_menu.id 列表） */
     void assignMenus(Long roleId, List<Long> menuIds);
+
+    /** 查询角色已分配的菜单 ID 列表 */
+    List<Long> getAssignedMenuIds(Long roleId);
 }

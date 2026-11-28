@@ -95,4 +95,13 @@ public class SysUserController extends BaseController {
         userService.resetPassword(userId);
         return Result.success();
     }
+
+    @Operation(summary = "踢人下线", description = "force logout target user session")
+    @PostMapping("/{userId}/kickout")
+    @SaCheckPermission("auth:kickout")
+    @OperationLog(module = "用户管理", operationType = "update", description = "踢人下线")
+    public Result<Void> kickout(@PathVariable Long userId) {
+        userService.kickout(userId);
+        return Result.success();
+    }
 }

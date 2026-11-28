@@ -16,12 +16,12 @@
                 <template #default="{ row }"><span class="mono">{{ row.key || row.flowCode }}</span></template>
               </el-table-column>
             </el-table>
-            <el-button type="primary" style="margin-top: 10px" :disabled="!exportSelection.length" @click="handleExport">导出选中（{{ exportSelection.length }}）</el-button>
+            <el-button type="primary" style="margin-top: 10px" :disabled="!exportSelection.length" v-if="authStore.hasPermission('flow:migration:manage')" @click="handleExport">导出选中（{{ exportSelection.length }}）</el-button>
           </el-col>
           <el-col :span="12">
             <div class="pane-title">导入流程定义</div>
             <el-input v-model="importJson" type="textarea" :rows="14" placeholder="粘贴导出的 JSON 内容" />
-            <el-button type="success" style="margin-top: 10px" :loading="importing" @click="handleImport">导入</el-button>
+            <el-button type="success" style="margin-top: 10px" :loading="importing" v-if="authStore.hasPermission('flow:migration:manage')" @click="handleImport">导入</el-button>
           </el-col>
         </el-row>
       </el-tab-pane>
@@ -40,7 +40,7 @@
           </el-form-item>
           <el-form-item>
             <el-button @click="handleCheckCompat" :loading="compatLoading">兼容性检查</el-button>
-            <el-button type="primary" @click="handleMigrate" :loading="migrating" :disabled="compatOk !== true">执行迁移</el-button>
+            <el-button type="primary" v-if="authStore.hasPermission('flow:migration:manage')" @click="handleMigrate" :loading="migrating" :disabled="compatOk !== true">执行迁移</el-button>
           </el-form-item>
         </el-form>
         <el-alert v-if="compatResult" :type="compatOk ? 'success' : 'error'" :closable="false" class="compat-alert"
@@ -86,7 +86,7 @@
         </el-table>
         <div style="margin-top: 10px">
           <el-input v-model="newCategory" placeholder="新分类名称" style="width: 220px; margin-right: 10px" />
-          <el-button type="primary" :disabled="!catSelection.length || !newCategory" @click="handleBatchCategory">更新分类（{{ catSelection.length }}）</el-button>
+          <el-button type="primary" :disabled="!catSelection.length || !newCategory" v-if="authStore.hasPermission('flow:migration:manage')" @click="handleBatchCategory">更新分类（{{ catSelection.length }}）</el-button>
         </div>
       </el-tab-pane>
     </el-tabs>

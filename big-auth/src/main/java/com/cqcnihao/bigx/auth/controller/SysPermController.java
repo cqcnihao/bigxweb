@@ -3,6 +3,7 @@ package com.cqcnihao.bigx.auth.controller;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.cqcnihao.bigx.auth.dto.ConsistencyReportVO;
 import com.cqcnihao.bigx.auth.dto.PermDTO;
 import com.cqcnihao.bigx.auth.dto.PermVO;
 import com.cqcnihao.bigx.auth.service.PermService;
@@ -79,5 +80,13 @@ public class SysPermController extends BaseController {
     public Result<Void> delete(@PathVariable Long id) {
         permService.delete(id);
         return Result.success();
+    }
+
+    @Operation(summary = "权限一致性巡检", description = "悬空perms/孤儿权限码/重复绑定/角色双轨不匹配")
+    @GetMapping("/consistency")
+    @SaCheckPermission("auth:perm:consistency")
+    @OperationLog(module = "权限管理", operationType = "query", description = "权限一致性巡检")
+    public Result<ConsistencyReportVO> consistency() {
+        return Result.success(permService.consistency());
     }
 }

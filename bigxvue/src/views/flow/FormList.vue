@@ -5,7 +5,7 @@
         <span>表单定义</span>
         <div class="toolbar">
           <el-input v-model="query.formName" placeholder="表单名称" clearable style="width: 180px" @keyup.enter="handleSearch" @clear="handleSearch" />
-          <el-button type="primary" :icon="Plus" @click="openDialog()">新增</el-button>
+          <el-button v-if="authStore.hasPermission('flow:form:create')" type="primary" :icon="Plus" @click="openDialog()">新增</el-button>
         </div>
       </div>
     </template>
@@ -24,9 +24,9 @@
       <el-table-column prop="createTime" label="创建时间" width="170" />
       <el-table-column label="操作" width="220" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="openDialog(row)">编辑</el-button>
-          <el-button link type="success" :disabled="row.status === 1" @click="handlePublish(row)">发布</el-button>
-          <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+          <el-button v-if="authStore.hasPermission('flow:form:update')" link type="primary" @click="openDialog(row)">编辑</el-button>
+          <el-button v-if="authStore.hasPermission('flow:form:publish')" link type="success" :disabled="row.status === 1" @click="handlePublish(row)">发布</el-button>
+          <el-button v-if="authStore.hasPermission('flow:form:delete')" link type="danger" @click="handleDelete(row)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -50,6 +50,8 @@
 import { ref, onMounted } from 'vue'
 import { Plus } from '@element-plus/icons-vue'
 import { getFormPage, createForm, updateForm, publishForm, deleteForm } from '@/api/flow'
+import { useAuthStore } from '@/stores/auth'
+const authStore = useAuthStore()
 
 const loading = ref(false)
 const tableData = ref([])

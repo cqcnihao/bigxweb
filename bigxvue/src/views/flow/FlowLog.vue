@@ -39,7 +39,7 @@
           </el-select>
           <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
           <el-button :icon="Refresh" @click="handleReset">重置</el-button>
-          <el-button type="danger" :icon="Delete" @click="handleClean">清理旧日志</el-button>
+          <el-button v-if="authStore.hasPermission('flow:log:clean')" type="danger" :icon="Delete" @click="handleClean">清理旧日志</el-button>
         </div>
       </div>
     </template>
@@ -91,6 +91,9 @@
 import { ref, onMounted } from 'vue'
 import { Search, Refresh, Delete } from '@element-plus/icons-vue'
 import { getLogPage, cleanLogs, getOpLogStats } from '@/api/flow'
+import { useAuthStore } from '@/stores/auth'
+
+const authStore = useAuthStore()
 
 const loading = ref(false)
 const tableData = ref([])

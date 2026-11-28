@@ -158,6 +158,23 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    public void kickout(Long userId) {
+        if (userId == null) {
+            throw new BusinessException("400", "userId 不能为空");
+        }
+        if (userId == StpUtil.getLoginIdAsLong()) {
+            throw new BusinessException("403", "不能踢出当前登录账号");
+        }
+        SysUser user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException("404", "用户不存在");
+        }
+        // StpUtil.kickout：仅踢下线（会话标记为被踢），不清除账号数据；目标用户下次请求即失效
+        StpUtil.kickout(userId);
+        log.info("踢人下线: userId={} username={}", userId, user.getUsername());
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public void assignRoles(Long userId, List<Long> roleIds) {
         if (userId == null) {

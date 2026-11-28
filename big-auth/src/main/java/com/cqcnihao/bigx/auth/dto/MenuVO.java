@@ -25,6 +25,9 @@ public class MenuVO implements Serializable {
     /** 菜单名称（实体列 menu_name） */
     private String title;
 
+    /** 菜单编码（实体列 menu_code，唯一键） */
+    private String menuCode;
+
     private String path;
 
     private String component;
@@ -41,6 +44,9 @@ public class MenuVO implements Serializable {
 
     /** 0-隐藏 1-显示 */
     private Integer visible;
+
+    /** 0-禁用 1-启用 */
+    private Integer status;
 
     private List<MenuVO> children = new ArrayList<>();
 }

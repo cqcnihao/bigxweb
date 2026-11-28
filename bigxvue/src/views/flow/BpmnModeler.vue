@@ -9,7 +9,7 @@
       <el-upload :show-file-list="false" accept=".xml,.bpmn,.bpmn20" :auto-upload="false" :on-change="importLocal">
         <el-button :icon="FolderOpened">导入文件</el-button>
       </el-upload>
-      <el-button type="primary" :icon="Finished" @click="saveVisible = true">保存为流程定义</el-button>
+      <el-button v-if="authStore.hasPermission('flow:definition:create')" type="primary" :icon="Finished" @click="saveVisible = true">保存为流程定义</el-button>
       <el-button :icon="Download" @click="exportXml">导出 XML</el-button>
       <span v-if="dirty" class="dirty-hint">● 有未保存修改</span>
     </div>
@@ -49,6 +49,7 @@ import { Group, TextFieldEntry } from '@bpmn-io/properties-panel'
 import { useService } from 'bpmn-js-properties-panel'
 import flowableModdle from '@/utils/flowable-moddle.json'
 import { getDefPage, getDeployedBpmnXml, uploadBpmn } from '@/api/flow'
+import { useAuthStore } from '@/stores/auth'
 
 import 'bpmn-js/dist/assets/diagram-js.css'
 import 'bpmn-js/dist/assets/bpmn-js.css'
@@ -56,6 +57,7 @@ import 'bpmn-js/dist/assets/bpmn-font/css/bpmn.css'
 import '@bpmn-io/properties-panel/dist/assets/properties-panel.css'
 
 const route = useRoute()
+const authStore = useAuthStore()
 
 const canvasRef = ref(null)
 const propsRef = ref(null)

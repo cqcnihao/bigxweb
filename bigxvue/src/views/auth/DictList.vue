@@ -4,8 +4,8 @@
       <div class="page-header">
         <span class="title">字典管理</span>
         <div class="toolbar">
-          <el-button type="primary" :icon="Plus" @click="openTypeDialog(null)">新增类型</el-button>
-          <el-button :icon="Refresh" :loading="refreshing" @click="handleRefreshCache">刷新缓存</el-button>
+          <el-button v-if="authStore.hasPermission('auth:dict:create')" type="primary" :icon="Plus" @click="openTypeDialog(null)">新增类型</el-button>
+          <el-button v-if="authStore.hasPermission('auth:dict:refresh')" :icon="Refresh" :loading="refreshing" @click="handleRefreshCache">刷新缓存</el-button>
         </div>
       </div>
     </template>
@@ -26,8 +26,8 @@
                 <span class="type-name">{{ t.dictName }}</span>
               </div>
               <div class="type-actions">
-                <el-icon size="14" @click.stop="openTypeDialog(t)"><Edit /></el-icon>
-                <el-icon size="14" @click.stop="handleDeleteType(t)"><Delete /></el-icon>
+                <el-icon v-if="authStore.hasPermission('auth:dict:update')" size="14" @click.stop="openTypeDialog(t)"><Edit /></el-icon>
+                <el-icon v-if="authStore.hasPermission('auth:dict:delete')" size="14" @click.stop="handleDeleteType(t)"><Delete /></el-icon>
               </div>
             </div>
           </el-menu-item>
@@ -65,7 +65,7 @@
                 <el-option label="日本語" value="ja-JP" />
                 <el-option label="繁体中文" value="zh-TW" />
               </el-select>
-              <el-button type="primary" size="small" :icon="Plus" @click="openDataDialog(null)">新增字典项</el-button>
+              <el-button v-if="authStore.hasPermission('auth:dict:create')" type="primary" size="small" :icon="Plus" @click="openDataDialog(null)">新增字典项</el-button>
             </div>
           </div>
           <el-table :data="dictDataList" border size="small" stripe>
@@ -93,9 +93,9 @@
             </el-table-column>
             <el-table-column label="操作" width="200" fixed="right">
               <template #default="{ row }">
-                <el-button link type="primary" size="small" @click="openDataDialog(row)">编辑</el-button>
-                <el-button link type="primary" size="small" @click="openTranslations(row)">翻译</el-button>
-                <el-button link type="danger" size="small" @click="handleDeleteData(row)">删除</el-button>
+                <el-button v-if="authStore.hasPermission('auth:dict:update')" link type="primary" size="small" @click="openDataDialog(row)">编辑</el-button>
+                <el-button v-if="authStore.hasPermission('auth:dict:update')" link type="primary" size="small" @click="openTranslations(row)">翻译</el-button>
+                <el-button v-if="authStore.hasPermission('auth:dict:delete')" link type="danger" size="small" @click="handleDeleteData(row)">删除</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -234,6 +234,8 @@
 <script setup>
 import { ref, computed, onMounted, reactive } from 'vue'
 import { Plus, Edit, Delete, Refresh, Search } from '@element-plus/icons-vue'
+import { useAuthStore } from '@/stores/auth'
+const authStore = useAuthStore()
 import {
   getDictItems,
   createDictType, updateDictType, deleteDictType,

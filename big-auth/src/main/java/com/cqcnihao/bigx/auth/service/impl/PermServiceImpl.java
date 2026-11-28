@@ -3,11 +3,16 @@ package com.cqcnihao.bigx.auth.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.cqcnihao.bigx.auth.dto.ConsistencyReportVO;
 import com.cqcnihao.bigx.auth.dto.PermDTO;
 import com.cqcnihao.bigx.auth.dto.PermVO;
+import com.cqcnihao.bigx.auth.entity.SysMenu;
 import com.cqcnihao.bigx.auth.entity.SysPermission;
+import com.cqcnihao.bigx.auth.entity.SysRoleMenu;
 import com.cqcnihao.bigx.auth.entity.SysRolePermission;
+import com.cqcnihao.bigx.auth.mapper.SysMenuMapper;
 import com.cqcnihao.bigx.auth.mapper.SysPermissionMapper;
+import com.cqcnihao.bigx.auth.mapper.SysRoleMenuMapper;
 import com.cqcnihao.bigx.auth.mapper.SysRolePermissionMapper;
 import com.cqcnihao.bigx.auth.service.PermService;
 import com.cqcnihao.bigx.core.exception.BusinessException;
@@ -37,14 +42,30 @@ public class PermServiceImpl implements PermService {
 
     private final SysPermissionMapper permissionMapper;
     private final SysRolePermissionMapper rolePermissionMapper;
+    private final SysMenuMapper menuMapper;
+    private final SysRoleMenuMapper roleMenuMapper;
+
+    /** 通配符权限码（admin 专属），不参与菜单关联与孤儿判定 */
+    private static final String WILDCARD_CODE = "*";
+
+    /**
+     * 孤儿豁免清单：登录会话/平台级 API 权限码，无菜单入口属正常设计，巡检不报孤儿。
+     * （auth:kickout 已实现踢人下线并绑定菜单按钮，不再豁免）
+     */
+    private static final Set<String> ORPHAN_EXEMPT_CODES = Set.of(
+            "auth:login", "auth:logout", "auth:register", "auth:userinfo",
+            "auth:password:change", "auth:tenant:list");
 
     @Override
     public List<PermVO> tree() {
         List<SysPermission> all = permissionMapper.selectList(
                 new LambdaQueryWrapper<SysPermission>().orderByAsc(SysPermission::getSort));
+        Map<String, List<String>> menuRefs = loadMenuRefsByPermCode();
         Map<Long, PermVO> nodeMap = new HashMap<>();
         for (SysPermission p : all) {
-            nodeMap.put(p.getId(), toVO(p));
+            PermVO vo = toVO(p);
+            vo.setMenuRefs(menuRefs.getOrDefault(p.getPermCode(), List.of()));
+            nodeMap.put(p.getId(), vo);
         }
         List<PermVO> roots = new ArrayList<>();
         for (SysPermission p : all) {
@@ -64,8 +85,13 @@ public class PermServiceImpl implements PermService {
                 new LambdaQueryWrapper<SysPermission>()
                         .orderByAsc(SysPermission::getModule)
                         .orderByAsc(SysPermission::getSort));
+        Map<String, List<String>> menuRefs = loadMenuRefsByPermCode();
         Page<PermVO> result = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
-        result.setRecords(page.getRecords().stream().map(this::toVO).toList());
+        result.setRecords(page.getRecords().stream().map(p -> {
+            PermVO vo = toVO(p);
+            vo.setMenuRefs(menuRefs.getOrDefault(p.getPermCode(), List.of()));
+            return vo;
+        }).toList());
         return result;
     }
 
@@ -125,9 +151,124 @@ public class PermServiceImpl implements PermService {
         }
         log.info("删除权限子树 ids={} codes={}", subtreeIds, codes);
     }
+
+    @Override
+    public ConsistencyReportVO consistency() {
+        ConsistencyReportVO report = new ConsistencyReportVO();
+        List<SysPermission> allPerms = permissionMapper.selectList(null);
+        List<SysMenu> allMenus = menuMapper.selectList(null);
+        Set<String> permCodes = allPerms.stream().map(SysPermission::getPermCode).collect(java.util.stream.Collectors.toSet());
+
+        // 1. 悬空 perms：菜单绑定的权限码不存在
+        Map<String, List<String>> menuRefsByCode = new HashMap<>();
+        for (SysMenu m : allMenus) {
+            if (StringUtils.hasText(m.getPerms())) {
+                menuRefsByCode.computeIfAbsent(m.getPerms(), k -> new ArrayList<>())
+                        .add(m.getId() + ":" + m.getMenuName());
+                if (!permCodes.contains(m.getPerms())) {
+                    ConsistencyReportVO.DanglingPerm item = new ConsistencyReportVO.DanglingPerm();
+                    item.setMenuId(m.getId());
+                    item.setMenuName(m.getMenuName());
+                    item.setPerms(m.getPerms());
+                    report.getDanglingPerms().add(item);
+                }
+            }
+        }
+
+        // 2. 孤儿权限码：无任何菜单引用（排除通配符与登录会话类豁免码）
+        for (SysPermission p : allPerms) {
+            if (!WILDCARD_CODE.equals(p.getPermCode())
+                    && !ORPHAN_EXEMPT_CODES.contains(p.getPermCode())
+                    && !menuRefsByCode.containsKey(p.getPermCode())) {
+                ConsistencyReportVO.OrphanCode item = new ConsistencyReportVO.OrphanCode();
+                item.setPermCode(p.getPermCode());
+                item.setPermName(p.getPermName());
+                report.getOrphanCodes().add(item);
+            }
+        }
+
+        // 3. 重复绑定：同一权限码被多个【按钮节点】绑定（页面节点复用同一码作门槛属合理，不报）
+        Map<String, List<String>> btnRefsByCode = new HashMap<>();
+        for (SysMenu m : allMenus) {
+            if (StringUtils.hasText(m.getPerms()) && Integer.valueOf(3).equals(m.getMenuType())) {
+                btnRefsByCode.computeIfAbsent(m.getPerms(), k -> new ArrayList<>())
+                        .add(m.getId() + ":" + m.getMenuName());
+            }
+        }
+        for (Map.Entry<String, List<String>> entry : btnRefsByCode.entrySet()) {
+            if (entry.getValue().size() > 1) {
+                ConsistencyReportVO.DuplicateBinding item = new ConsistencyReportVO.DuplicateBinding();
+                item.setPerms(entry.getKey());
+                item.setMenuRefs(entry.getValue());
+                report.getDuplicateBindings().add(item);
+            }
+        }
+
+        // 4. 角色双轨不匹配：sys_role_menu 与 sys_role_permission 对照
+        List<SysRoleMenu> roleMenus = roleMenuMapper.selectList(null);
+        List<SysRolePermission> rolePerms = rolePermissionMapper.selectList(null);
+        Map<Long, String> menuPermById = allMenus.stream()
+                .filter(m -> StringUtils.hasText(m.getPerms()))
+                .collect(java.util.stream.Collectors.toMap(SysMenu::getId, SysMenu::getPerms, (a, b) -> a));
+        Map<String, Set<String>> expectedByRole = new HashMap<>();
+        for (SysRoleMenu rm : roleMenus) {
+            String perm = menuPermById.get(rm.getMenuId());
+            if (perm != null) {
+                expectedByRole.computeIfAbsent(rm.getRoleCode(), k -> new HashSet<>()).add(perm);
+            }
+        }
+        Map<String, Set<String>> actualByRole = new HashMap<>();
+        for (SysRolePermission rp : rolePerms) {
+            actualByRole.computeIfAbsent(rp.getRoleCode(), k -> new HashSet<>()).add(rp.getPermCode());
+        }
+        Set<String> allRoles = new HashSet<>();
+        allRoles.addAll(expectedByRole.keySet());
+        allRoles.addAll(actualByRole.keySet());
+        for (String role : allRoles) {
+            Set<String> expected = expectedByRole.getOrDefault(role, Set.of());
+            Set<String> actual = actualByRole.getOrDefault(role, Set.of());
+            Set<String> missing = new HashSet<>(expected);
+            missing.removeAll(actual);
+            if (!missing.isEmpty()) {
+                ConsistencyReportVO.RoleMismatch item = new ConsistencyReportVO.RoleMismatch();
+                item.setRoleCode(role);
+                item.setType("MENU_WITHOUT_PERM");
+                item.setDetail("已分配菜单但缺权限码: " + String.join(", ", missing));
+                report.getRoleMismatches().add(item);
+            }
+            // 有权限码但对应菜单未分配（仅限被菜单绑定的码；纯 API 码不报）
+            Set<String> extra = new HashSet<>(actual);
+            extra.removeAll(expected);
+            extra.retainAll(menuRefsByCode.keySet());
+            if (!extra.isEmpty()) {
+                ConsistencyReportVO.RoleMismatch item = new ConsistencyReportVO.RoleMismatch();
+                item.setRoleCode(role);
+                item.setType("PERM_WITHOUT_MENU");
+                item.setDetail("已授权权限码但对应菜单未分配: " + String.join(", ", extra));
+                report.getRoleMismatches().add(item);
+            }
+        }
+        log.info("权限一致性巡检: 悬空={} 孤儿={} 重复绑定={} 角色不匹配={}",
+                report.getDanglingPerms().size(), report.getOrphanCodes().size(),
+                report.getDuplicateBindings().size(), report.getRoleMismatches().size());
+        return report;
+    }
+
     // ------------------------------------------------------------------
     // 内部方法
     // ------------------------------------------------------------------
+
+    /** 权限码 → 引用它的菜单节点列表（"id:名称"），供强关联展示与巡检共用 */
+    private Map<String, List<String>> loadMenuRefsByPermCode() {
+        Map<String, List<String>> result = new HashMap<>();
+        for (SysMenu m : menuMapper.selectList(new LambdaQueryWrapper<SysMenu>().isNotNull(SysMenu::getPerms))) {
+            if (StringUtils.hasText(m.getPerms())) {
+                result.computeIfAbsent(m.getPerms(), k -> new ArrayList<>())
+                        .add(m.getId() + ":" + m.getMenuName());
+            }
+        }
+        return result;
+    }
 
     /** 迭代式收集子树 ID（含自身）；全量建 parent→children 索引，避免递归查库 */
     private Set<Long> collectSubtreeIds(Long rootId) {

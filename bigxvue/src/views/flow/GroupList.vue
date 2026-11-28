@@ -5,7 +5,7 @@
         <span>候选组</span>
         <div class="toolbar">
           <el-input v-model="query.keyword" placeholder="组名/编码" clearable style="width: 180px" @keyup.enter="handleSearch" @clear="handleSearch" />
-          <el-button type="primary" :icon="Plus" @click="openDialog()">新增</el-button>
+          <el-button v-if="authStore.hasPermission('flow:candidate-group:create')" type="primary" :icon="Plus" @click="openDialog()">新增</el-button>
         </div>
       </div>
     </template>
@@ -23,10 +23,10 @@
       <el-table-column prop="createTime" label="创建时间" width="170" />
       <el-table-column label="操作" width="240" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="openDialog(row)">编辑</el-button>
-          <el-button link type="info" @click="openMemberDialog(row)">成员</el-button>
-          <el-button link :type="row.status === 1 ? 'warning' : 'success'" @click="toggleStatus(row)">{{ row.status === 1 ? '禁用' : '启用' }}</el-button>
-          <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+          <el-button v-if="authStore.hasPermission('flow:candidate-group:update')" link type="primary" @click="openDialog(row)">编辑</el-button>
+          <el-button v-if="authStore.hasPermission('flow:candidate-group:manage-members')" link type="info" @click="openMemberDialog(row)">成员</el-button>
+          <el-button v-if="authStore.hasPermission('flow:candidate-group:update')" link :type="row.status === 1 ? 'warning' : 'success'" @click="toggleStatus(row)">{{ row.status === 1 ? '禁用' : '启用' }}</el-button>
+          <el-button v-if="authStore.hasPermission('flow:candidate-group:delete')" link type="danger" @click="handleDelete(row)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -48,9 +48,9 @@
     <div style="margin-bottom: 12px; display: flex; gap: 8px;">
       <el-input v-model="newMember.userId" placeholder="用户ID" style="width: 150px" />
       <el-input v-model="newMember.userName" placeholder="用户名" style="width: 150px" />
-      <el-button type="primary" @click="handleAddMember">添加</el-button>
+      <el-button v-if="authStore.hasPermission('flow:candidate-group:manage-members')" type="primary" @click="handleAddMember">添加</el-button>
     </div>
-    <div style="margin-bottom: 8px" v-if="members.length">
+    <div style="margin-bottom: 8px" v-if="members.length && authStore.hasPermission('flow:candidate-group:manage-members')">
       <el-tag v-for="m in members" :key="m" closable style="margin: 0 8px 8px 0" @close="handleRemoveMember(m)">{{ m }}</el-tag>
     </div>
     <el-empty v-else description="暂无成员" :image-size="60" />

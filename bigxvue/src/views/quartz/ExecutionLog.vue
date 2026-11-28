@@ -34,7 +34,7 @@
           </el-select>
           <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
           <el-button :icon="Refresh" @click="handleReset">重置</el-button>
-          <el-button type="danger" :icon="Delete" :disabled="!selectedIds.length" @click="handleBatchDelete">批量删除</el-button>
+          <el-button v-if="authStore.hasPermission('quartz:log:delete')" type="danger" :icon="Delete" :disabled="!selectedIds.length" @click="handleBatchDelete">批量删除</el-button>
         </div>
       </div>
     </template>
@@ -95,7 +95,9 @@
 import { ref, onMounted } from 'vue'
 import { Search, Refresh, Delete } from '@element-plus/icons-vue'
 import { getLogPage, deleteLogs } from '@/api/quartz'
+import { useAuthStore } from '@/stores/auth'
 
+const authStore = useAuthStore()
 const loading = ref(false)
 const tableData = ref([])
 const total = ref(0)

@@ -70,6 +70,12 @@ const routes = [
         meta: { title: '部门管理', icon: 'OfficeBuilding', group: '系统管理', permission: 'auth:dept:list' }
       },
       {
+        path: 'auth/online',
+        name: 'AuthOnline',
+        component: () => import('@/views/auth/OnlineList.vue'),
+        meta: { title: '在线管理', icon: 'Monitor', group: '系统管理', permission: 'auth:online:list' }
+      },
+      {
         path: 'auth/loginlog',
         name: 'AuthLoginLog',
         component: () => import('@/views/auth/LoginLog.vue'),

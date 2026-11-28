@@ -18,3 +18,6 @@ export function deleteMenu(id) {
 export function assignMenu(roleId, menuIds) {
   return request.post('/auth/menu/assign/' + roleId, menuIds)
 }
+export function getAssignedMenuIds(roleId) {
+  return request.get('/auth/menu/assigned/' + roleId)
+}

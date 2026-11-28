@@ -51,7 +51,7 @@ public class ExecutionLogController extends BaseController {
 
     @Operation(summary = "批量删除执行日志")
     @DeleteMapping("/batch")
-    @SaCheckPermission("quartz:job:delete")
+    @SaCheckPermission("quartz:log:delete")
     @OperationLog(module = "定时任务执行日志", operationType = "delete", description = "批量删除执行日志")
     public Result<Void> deleteBatch(
             @Parameter(description = "日志ID列表") @RequestBody List<Long> ids) {

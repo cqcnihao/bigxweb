@@ -5,7 +5,7 @@
         <span>通知中心（未读 {{ unread }}）</span>
         <div>
           <el-button size="small" type="primary" :icon="Refresh" @click="loadAll">刷新</el-button>
-          <el-button size="small" :icon="Checked" @click="handleReadAll">全部已读</el-button>
+          <el-button size="small" :icon="Checked" v-if="authStore.hasPermission('flow:notification:manage')" @click="handleReadAll">全部已读</el-button>
         </div>
       </div>
     </template>
@@ -34,8 +34,8 @@
       <el-table-column prop="sendTime" label="发送时间" width="170" />
       <el-table-column label="操作" width="150" fixed="right">
         <template #default="{ row }">
-          <el-button v-if="row.readStatus === 0" size="small" link type="primary" @click="handleRead(row)">标记已读</el-button>
-          <el-button size="small" link type="danger" @click="handleDelete(row)">删除</el-button>
+          <el-button v-if="row.readStatus === 0 && authStore.hasPermission('flow:notification:manage')" size="small" link type="primary" @click="handleRead(row)">标记已读</el-button>
+          <el-button size="small" link type="danger" v-if="authStore.hasPermission('flow:notification:manage')" @click="handleDelete(row)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>

@@ -76,9 +76,16 @@ public class SysMenuController extends BaseController {
         return Result.success();
     }
 
+    @Operation(summary = "查询角色已分配菜单", description = "roleId 为 sys_role.id，返回 sys_menu.id 数组")
+    @GetMapping("/assigned/{roleId}")
+    @SaCheckPermission("auth:menu:assign")
+    public Result<List<Long>> assignedMenus(@PathVariable Long roleId) {
+        return Result.success(menuService.getAssignedMenuIds(roleId));
+    }
+
     @Operation(summary = "角色分配菜单", description = "全量覆盖；body 为 sys_menu.id 数组")
     @PostMapping("/assign/{roleId}")
-    @SaCheckPermission("auth:menu:update")
+    @SaCheckPermission("auth:menu:assign")
     @OperationLog(module = "菜单管理", operationType = "update", description = "角色分配菜单")
     public Result<Void> assignMenus(@PathVariable Long roleId, @RequestBody List<Long> menuIds) {
         menuService.assignMenus(roleId, menuIds);

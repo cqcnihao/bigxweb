@@ -106,7 +106,7 @@
 
     <el-drawer v-model="variablesVisible" :title="'流程变量 - 实例 ' + (currentRow?.id || '')" size="620px">
       <div style="margin-bottom: 10px; display: flex; gap: 8px; justify-content: flex-end">
-        <el-button size="small" type="primary" :icon="Plus" @click="openVarEdit(null)">新增变量</el-button>
+        <el-button v-if="authStore.hasPermission('flow:variable:set')" size="small" type="primary" :icon="Plus" @click="openVarEdit(null)">新增变量</el-button>
         <el-button size="small" :icon="Refresh" @click="loadVariables">刷新</el-button>
       </div>
       <el-table :data="variableRows" v-loading="variablesLoading" border size="small">

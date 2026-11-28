@@ -15,3 +15,6 @@ export function updatePerm(data) {
 export function deletePerm(id) {
   return request.delete('/auth/perm/' + id)
 }
+export function getPermConsistency() {
+  return request.get('/auth/perm/consistency')
+}

@@ -3,7 +3,10 @@
     <template #header>
       <div class="card-header">
         <span>权限码管理</span>
-        <el-button v-if="authStore.hasPermission('auth:perm:create')" type="primary" :icon="Plus" @click="openDialog()">新增权限</el-button>
+        <div class="header-actions">
+          <el-button v-if="authStore.hasPermission('auth:perm:consistency')" type="warning" @click="openConsistency">一致性巡检</el-button>
+          <el-button v-if="authStore.hasPermission('auth:perm:create')" type="primary" :icon="Plus" @click="openDialog()">新增权限</el-button>
+        </div>
       </div>
     </template>
     <el-table :data="treeData" v-loading="loading" border stripe row-key="id" default-expand-all>
@@ -22,6 +25,14 @@
         </template>
       </el-table-column>
       <el-table-column prop="sort" label="排序" width="80" />
+      <el-table-column label="关联菜单" min-width="160">
+        <template #default="{ row }">
+          <template v-if="row.menuRefs && row.menuRefs.length">
+            <el-tag v-for="ref in row.menuRefs" :key="ref" size="small" type="success" effect="plain" style="margin: 0 4px 4px 0">{{ ref }}</el-tag>
+          </template>
+          <span v-else style="color: #c0c4cc;">-</span>
+        </template>
+      </el-table-column>
       <el-table-column label="操作" width="220" fixed="right">
         <template #default="{ row }">
           <el-button v-if="authStore.hasPermission('auth:perm:update')" size="small" type="primary" link :icon="Edit" @click="openDialog(row)">编辑</el-button>
@@ -58,6 +69,20 @@
         <el-button type="primary" :loading="submitting" @click="handleSubmit">提交</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="consistencyVisible" title="权限一致性巡检" width="760px" destroy-on-close>
+      <div v-loading="consistencyLoading">
+        <template v-for="sec in consistencySections" :key="sec.key">
+          <h4 style="margin: 12px 0 8px;">{{ sec.title }}
+            <el-tag :type="sec.items.length ? 'danger' : 'success'" size="small">{{ sec.items.length }}</el-tag>
+          </h4>
+          <el-table v-if="sec.items.length" :data="sec.items" border size="small" max-height="180">
+            <el-table-column v-for="col in sec.columns" :key="col.prop" :prop="col.prop" :label="col.label" :min-width="col.width || 120" show-overflow-tooltip />
+          </el-table>
+          <div v-else style="color: #67c23a; font-size: 13px; margin-bottom: 4px;">无问题</div>
+        </template>
+      </div>
+    </el-dialog>
   </el-card>
 </template>
 
@@ -65,11 +90,43 @@
 import { ref, onMounted } from 'vue'
 import { Plus, Edit, Delete } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
-import { getPermTree, createPerm, updatePerm, deletePerm } from '@/api/perm'
+import { getPermTree, createPerm, updatePerm, deletePerm, getPermConsistency } from '@/api/perm'
 
 const authStore = useAuthStore()
 const loading = ref(false)
 const treeData = ref([])
+
+// 一致性巡检
+const consistencyVisible = ref(false)
+const consistencyLoading = ref(false)
+const consistencySections = ref([])
+
+const SEC_DEFS = [
+  { key: 'danglingPerms', title: '悬空 perms（菜单绑定的权限码不存在）', columns: [
+    { prop: 'menuId', label: '菜单ID', width: 70 },
+    { prop: 'menuName', label: '菜单名称' },
+    { prop: 'perms', label: '权限码' }] },
+  { key: 'orphanCodes', title: '孤儿权限码（无任何菜单引用）', columns: [
+    { prop: 'permCode', label: '权限码' },
+    { prop: 'permName', label: '名称' }] },
+  { key: 'duplicateBindings', title: '重复绑定（同一权限码绑多个菜单）', columns: [
+    { prop: 'perms', label: '权限码' },
+    { prop: 'menuRefs', label: '绑定菜单' }] },
+  { key: 'roleMismatches', title: '角色双轨不匹配（菜单授权与权限码授权不一致）', columns: [
+    { prop: 'roleCode', label: '角色', width: 100 },
+    { prop: 'type', label: '类型', width: 160 },
+    { prop: 'detail', label: '详情' }] }
+]
+
+async function openConsistency() {
+  consistencyVisible.value = true
+  consistencyLoading.value = true
+  try {
+    const res = await getPermConsistency()
+    const data = res.data || {}
+    consistencySections.value = SEC_DEFS.map(def => ({ ...def, items: data[def.key] || [] }))
+  } catch (e) {} finally { consistencyLoading.value = false }
+}
 
 const dialogVisible = ref(false)
 const isEdit = ref(false)

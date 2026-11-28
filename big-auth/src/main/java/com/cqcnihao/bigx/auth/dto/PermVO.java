@@ -34,5 +34,8 @@ public class PermVO implements Serializable {
 
     private Integer sort;
 
+    /** 强关联：引用此权限码的菜单节点列表（"id:名称"），空数组表示无菜单引用 */
+    private List<String> menuRefs = new ArrayList<>();
+
     private List<PermVO> children = new ArrayList<>();
 }

@@ -1,90 +1,90 @@
-<template>
-  <el-card shadow="never">
-    <template #header>
-      <div class="card-header">
-        <span>任务升级规则</span>
-        <div>
-          <el-button v-if="authStore.hasPermission('flow:escalation:create')" type="primary" :icon="Plus" @click="openDialog()">新建规则</el-button>
-          <el-button v-if="authStore.hasPermission('flow:escalation:execute')" type="warning" @click="handleCheck">手动触发检查</el-button>
-          <el-button v-if="authStore.hasPermission('flow:escalation:list')" @click="openLogs()">升级日志</el-button>
-        </div>
-      </div>
-    </template>
-    <el-table :data="tableData" v-loading="loading" border stripe>
-      <el-table-column prop="ruleName" label="规则名称" width="150" />
-      <el-table-column prop="processDefinitionKey" label="流程KEY" width="150" />
-      <el-table-column prop="taskKey" label="节点KEY" width="120" />
-      <el-table-column prop="triggerType" label="触发方式" width="100">
-        <template #default="{ row }">{{ row.triggerType === 'timeout' ? '超时触发' : row.triggerType }}</template>
-      </el-table-column>
-      <el-table-column prop="timeoutMinutes" label="超时" width="80">
-        <template #default="{ row }">{{ row.timeoutMinutes }}min</template>
-      </el-table-column>
-      <el-table-column prop="escalationLevel" label="升级级别" width="90" />
-      <el-table-column prop="targetUserId" label="升级到用户" width="100" />
-      <el-table-column prop="targetRole" label="升级到角色" width="110" />
-      <el-table-column label="自动转办" width="90">
-        <template #default="{ row }">
-          <el-tag :type="row.autoTransfer ? 'success' : 'info'" size="small">{{ row.autoTransfer ? '是' : '否' }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="状态" width="80">
-        <template #default="{ row }">
-          <el-switch :model-value="row.status === 1" @change="handleToggle(row, $event)" />
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="140" fixed="right">
-        <template #default="{ row }">
-          <el-button v-if="authStore.hasPermission('flow:escalation:update')" size="small" link type="primary" @click="openDialog(row)">编辑</el-button>
-          <el-button v-if="authStore.hasPermission('flow:escalation:delete')" size="small" link type="danger" @click="handleDelete(row)">删除</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
-    <el-empty v-if="!loading && !tableData.length" description="暂无升级规则" />
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑升级规则' : '新建升级规则'" width="600px" destroy-on-close>
-      <el-form :model="form" label-width="110px">
-        <el-form-item label="规则名称"><el-input v-model="form.ruleName" /></el-form-item>
-        <el-form-item label="流程KEY"><el-input v-model="form.processDefinitionKey" /></el-form-item>
-        <el-form-item label="触发方式">
-          <el-select v-model="form.triggerType" style="width: 160px"><el-option label="超时触发" value="timeout" /></el-select>
-        </el-form-item>
-        <el-form-item label="超时(分钟)"><el-input-number v-model="form.timeoutMinutes" :min="1" :max="100000" /></el-form-item>
-        <el-form-item label="升级级别"><el-input-number v-model="form.escalationLevel" :min="1" :max="10" /></el-form-item>
-        <el-form-item label="升级到用户"><el-input v-model="form.targetUserId" placeholder="用户ID（与角色二选一）" /></el-form-item>
-        <el-form-item label="升级到角色"><el-input v-model="form.targetRole" placeholder="角色编码（如 manager）" /></el-form-item>
-        <el-form-item label="自动转办"><el-switch v-model="form.autoTransfer" /></el-form-item>
-        <el-form-item label="通知渠道">
-          <el-checkbox-group v-model="form.channelList">
-            <el-checkbox label="站内信" value="inbox" />
-            <el-checkbox label="钉钉" value="dingtalk" />
-            <el-checkbox label="短信" value="sms" />
-            <el-checkbox label="微信" value="wechat" />
-          </el-checkbox-group>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleSubmit">保存</el-button>
-      </template>
-    </el-dialog>
+etemplate>
+  eel-card shadow="never">
+    etemplate #header>
+      ediv class="card-header">
+        espan>任务升级规则e/span>
+        ediv>
+          eel-button v-if="authStore.hasPermission('flow:escalation:create')" type="primary" :icon="Plus" @click="openDialog()">新建规则e/el-button>
+          eel-button v-if="authStore.hasPermission('flow:escalation:execute')" type="warning" @click="handleCheck">手动触发检查e/el-button>
+          eel-button v-if="authStore.hasPermission('flow:escalation:list')" @click="openLogs()">升级日志e/el-button>
+        e/div>
+      e/div>
+    e/template>
+    eel-table :data="tableData" v-loading="loading" border stripe>
+      eel-table-column prop="ruleName" label="规则名称" width="150" />
+      eel-table-column prop="processDefinitionKey" label="流程KEY" width="150" />
+      eel-table-column prop="taskKey" label="节点KEY" width="120" />
+      eel-table-column prop="triggerType" label="触发方式" width="100">
+        etemplate #default="{ row }">{{ row.triggerType === 'timeout' ? '超时触发' : row.triggerType }}e/template>
+      e/el-table-column>
+      eel-table-column prop="timeoutMinutes" label="超时" width="80">
+        etemplate #default="{ row }">{{ row.timeoutMinutes }}mine/template>
+      e/el-table-column>
+      eel-table-column prop="escalationLevel" label="升级级别" width="90" />
+      eel-table-column prop="targetUserId" label="升级到用户" width="100" />
+      eel-table-column prop="targetRole" label="升级到角色" width="110" />
+      eel-table-column label="自动转办" width="90">
+        etemplate #default="{ row }">
+          eel-tag :type="row.autoTransfer ? 'success' : 'info'" size="small">{{ row.autoTransfer ? '是' : '否' }}e/el-tag>
+        e/template>
+      e/el-table-column>
+      eel-table-column label="状态" width="80">
+        etemplate #default="{ row }">
+          <el-switch :model-value="row.status === 1" :disabled="!authStore.hasPermission('flow:escalation:update')" @change="handleToggle(row, $event)" />
+        e/template>
+      e/el-table-column>
+      eel-table-column label="操作" width="140" fixed="right">
+        etemplate #default="{ row }">
+          eel-button v-if="authStore.hasPermission('flow:escalation:update')" size="small" link type="primary" @click="openDialog(row)">编辑e/el-button>
+          eel-button v-if="authStore.hasPermission('flow:escalation:delete')" size="small" link type="danger" @click="handleDelete(row)">删除e/el-button>
+        e/template>
+      e/el-table-column>
+    e/el-table>
+    eel-empty v-if="!loading && !tableData.length" description="暂无升级规则" />
+    eel-dialog v-model="dialogVisible" :title="isEdit ? '编辑升级规则' : '新建升级规则'" width="600px" destroy-on-close>
+      eel-form :model="form" label-width="110px">
+        eel-form-item label="规则名称">eel-input v-model="form.ruleName" />e/el-form-item>
+        eel-form-item label="流程KEY">eel-input v-model="form.processDefinitionKey" />e/el-form-item>
+        eel-form-item label="触发方式">
+          eel-select v-model="form.triggerType" style="width: 160px">eel-option label="超时触发" value="timeout" />e/el-select>
+        e/el-form-item>
+        eel-form-item label="超时(分钟)">eel-input-number v-model="form.timeoutMinutes" :min="1" :max="100000" />e/el-form-item>
+        eel-form-item label="升级级别">eel-input-number v-model="form.escalationLevel" :min="1" :max="10" />e/el-form-item>
+        eel-form-item label="升级到用户">eel-input v-model="form.targetUserId" placeholder="用户ID（与角色二选一）" />e/el-form-item>
+        eel-form-item label="升级到角色">eel-input v-model="form.targetRole" placeholder="角色编码（如 manager）" />e/el-form-item>
+        eel-form-item label="自动转办">eel-switch v-model="form.autoTransfer" />e/el-form-item>
+        eel-form-item label="通知渠道">
+          eel-checkbox-group v-model="form.channelList">
+            eel-checkbox label="站内信" value="inbox" />
+            eel-checkbox label="钉钉" value="dingtalk" />
+            eel-checkbox label="短信" value="sms" />
+            eel-checkbox label="微信" value="wechat" />
+          e/el-checkbox-group>
+        e/el-form-item>
+      e/el-form>
+      etemplate #footer>
+        eel-button @click="dialogVisible = false">取消e/el-button>
+        eel-button type="primary" :loading="submitting" @click="handleSubmit">保存e/el-button>
+      e/template>
+    e/el-dialog>
 
-    <el-drawer v-model="logsVisible" title="升级日志" size="700px">
-      <el-table :data="logs" v-loading="logsLoading" border size="small">
-        <el-table-column prop="ruleName" label="规则" width="140" />
-        <el-table-column prop="taskId" label="任务" width="120" />
-        <el-table-column prop="escalationLevel" label="级别" width="60" />
-        <el-table-column prop="targetUser" label="升级目标" width="100" />
-        <el-table-column prop="result" label="结果" width="80">
-          <template #default="{ row }">
-            <el-tag :type="row.result === 'success' ? 'success' : 'danger'" size="small">{{ row.result }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="triggerTime" label="触发时间" width="160" />
-      </el-table>
-    </el-drawer>
-  </el-card>
-</template>
-<script setup>
+    eel-drawer v-model="logsVisible" title="升级日志" size="700px">
+      eel-table :data="logs" v-loading="logsLoading" border size="small">
+        eel-table-column prop="ruleName" label="规则" width="140" />
+        eel-table-column prop="taskId" label="任务" width="120" />
+        eel-table-column prop="escalationLevel" label="级别" width="60" />
+        eel-table-column prop="targetUser" label="升级目标" width="100" />
+        eel-table-column prop="result" label="结果" width="80">
+          etemplate #default="{ row }">
+            eel-tag :type="row.result === 'success' ? 'success' : 'danger'" size="small">{{ row.result }}e/el-tag>
+          e/template>
+        e/el-table-column>
+        eel-table-column prop="triggerTime" label="触发时间" width="160" />
+      e/el-table>
+    e/el-drawer>
+  e/el-card>
+e/template>
+escript setup>
 import { ref, onMounted } from 'vue'
 import { Plus } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
@@ -181,9 +181,9 @@ async function openLogs() {
 }
 
 onMounted(loadData)
-</script>
+e/script>
 
-<style scoped>
+estyle scoped>
 .card-header { display: flex; justify-content: space-between; align-items: center; font-weight: bold; }
-</style>
+e/style>
 
