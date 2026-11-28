@@ -52,7 +52,8 @@ public class FlowVariableServiceImpl implements FlowVariableService {
             return variables;
         } catch (Exception e) {
             log.error("获取流程变量失败: instanceId={}", instanceId, e);
-            throw new BusinessException("500", "获取流程变量失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "获取流程变量失败，请稍后重试");
         }
     }
 
@@ -74,7 +75,8 @@ public class FlowVariableServiceImpl implements FlowVariableService {
             return runtimeService.getVariable(processInstanceId, variableName);
         } catch (Exception e) {
             log.error("获取流程变量失败: instanceId={}, variableName={}", instanceId, variableName, e);
-            throw new BusinessException("500", "获取流程变量失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "获取流程变量失败，请稍后重试");
         }
     }
 
@@ -97,7 +99,8 @@ public class FlowVariableServiceImpl implements FlowVariableService {
             log.info("设置流程变量成功: instanceId={}, variableName={}", instanceId, variableName);
         } catch (Exception e) {
             log.error("设置流程变量失败: instanceId={}, variableName={}", instanceId, variableName, e);
-            throw new BusinessException("500", "设置流程变量失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "设置流程变量失败，请稍后重试");
         }
     }
 
@@ -120,7 +123,8 @@ public class FlowVariableServiceImpl implements FlowVariableService {
             log.info("批量设置流程变量成功: instanceId={}, count={}", instanceId, variables.size());
         } catch (Exception e) {
             log.error("批量设置流程变量失败: instanceId={}", instanceId, e);
-            throw new BusinessException("500", "批量设置流程变量失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "批量设置流程变量失败，请稍后重试");
         }
     }
 
@@ -143,7 +147,8 @@ public class FlowVariableServiceImpl implements FlowVariableService {
             log.info("删除流程变量成功: instanceId={}, variableName={}", instanceId, variableName);
         } catch (Exception e) {
             log.error("删除流程变量失败: instanceId={}, variableName={}", instanceId, variableName, e);
-            throw new BusinessException("500", "删除流程变量失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "删除流程变量失败，请稍后重试");
         }
     }
 
@@ -182,7 +187,8 @@ public class FlowVariableServiceImpl implements FlowVariableService {
                     .collect(Collectors.toList());
         } catch (Exception e) {
             log.error("获取流程变量历史失败: instanceId={}", instanceId, e);
-            throw new BusinessException("500", "获取流程变量历史失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "获取流程变量历史失败，请稍后重试");
         }
     }
 
@@ -214,7 +220,8 @@ public class FlowVariableServiceImpl implements FlowVariableService {
                     .collect(Collectors.toList());
         } catch (Exception e) {
             log.error("根据变量搜索流程实例失败: variableName={}, variableValue={}", variableName, variableValue, e);
-            throw new BusinessException("500", "搜索流程实例失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "搜索流程实例失败，请稍后重试");
         }
     }
 }

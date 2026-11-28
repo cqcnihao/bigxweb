@@ -80,8 +80,8 @@
     </el-table>
     <el-pagination
       class="pagination"
-      v-model:current-page="queryForm.pageNum"
-      v-model:page-size="queryForm.pageSize"
+      v-model:current-page="queryForm.current"
+      v-model:page-size="queryForm.size"
       :total="total"
       :page-sizes="[10, 20, 50, 100]"
       layout="total, sizes, prev, pager, next, jumper"
@@ -94,19 +94,18 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { Search, Refresh, Delete } from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import { getLogPage, deleteLogs } from '@/api/quartz'
 
 const loading = ref(false)
 const tableData = ref([])
 const total = ref(0)
 const selectedIds = ref([])
-const queryForm = ref({ pageNum: 1, pageSize: 10, jobName: '', status: null, triggerType: '' })
+const queryForm = ref({ current: 1, size: 10, jobName: '', status: null, triggerType: '' })
 
 async function loadData() {
   loading.value = true
   try {
-    const params = { pageNum: queryForm.value.pageNum, pageSize: queryForm.value.pageSize }
+    const params = { current: queryForm.value.current, size: queryForm.value.size }
     if (queryForm.value.jobName) params.jobName = queryForm.value.jobName
     if (queryForm.value.status !== null && queryForm.value.status !== '') {
       params.status = queryForm.value.status
@@ -121,12 +120,12 @@ async function loadData() {
 }
 
 function handleSearch() {
-  queryForm.value.pageNum = 1
+  queryForm.value.current = 1
   loadData()
 }
 
 function handleReset() {
-  queryForm.value = { pageNum: 1, pageSize: 10, jobName: '', status: null, triggerType: '' }
+  queryForm.value = { current: 1, size: 10, jobName: '', status: null, triggerType: '' }
   loadData()
 }
 

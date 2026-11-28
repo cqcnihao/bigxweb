@@ -1,5 +1,7 @@
 server:
   port: 8443
+  # C1 优雅停机：滚动发布时等待在途请求处理完成（WebFlux 同样支持）
+  shutdown: graceful
   ssl:
     enabled: true
     key-store: classpath:certs/gateway.p12
@@ -10,6 +12,9 @@ server:
 spring:
   application:
     name: big-gateway
+  lifecycle:
+    # C1 优雅停机等待超时，超时后强制关闭
+    timeout-per-shutdown-phase: 30s
   cloud:
     nacos:
       discovery:
@@ -69,6 +74,14 @@ spring:
               filters:
                 - StripPrefix=0
                 - SignRequest
+
+            # big-flow 管理后台：Swagger UI / API Docs / Flowable UI / Druid
+            - id: big-flow-admin
+              uri: lb://big-flow
+              predicates:
+                - Path=/swagger-ui/**,/v3/api-docs/**,/v3/api-docs/swagger-config,/doc.html,/druid/**,/flowable-ui-*/**
+              filters:
+                - StripPrefix=0
 
 # 与下游 big-web-common GatewayValidationFilter 共享的 HMAC 密钥，生产环境必须走环境变量
 gateway:

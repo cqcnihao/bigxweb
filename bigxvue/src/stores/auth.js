@@ -1,10 +1,52 @@
 ﻿import { defineStore } from 'pinia'
 import { login, logout, getCurrentUser } from '@/api/auth'
+import { STORAGE_KEY_TOKEN, STORAGE_KEY_USER_INFO, STORAGE_KEY_TOKEN_EXPIRE_AT } from '@/constants'
+
+// F10：JSON.parse 容错，脏数据（非 JSON）直接清除而不是阻断启动
+function readStoredUserInfo() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY_USER_INFO) || 'null')
+  } catch (e) {
+    localStorage.removeItem(STORAGE_KEY_USER_INFO)
+    return null
+  }
+}
+
+function clearStoredAuth() {
+  localStorage.removeItem(STORAGE_KEY_TOKEN)
+  localStorage.removeItem(STORAGE_KEY_USER_INFO)
+  localStorage.removeItem(STORAGE_KEY_TOKEN_EXPIRE_AT)
+}
+
+// F7：读取 token 时校验过期时间戳，过期即清除登录态（保守方案：仍存 localStorage）。
+// TODO：长期方案应改为服务端下发 HttpOnly Cookie，需要后端配合，超出前端范围
+function readStoredToken() {
+  const token = localStorage.getItem(STORAGE_KEY_TOKEN)
+  if (!token) return ''
+  const expireAt = Number(localStorage.getItem(STORAGE_KEY_TOKEN_EXPIRE_AT) || 0)
+  if (expireAt && Date.now() > expireAt) {
+    clearStoredAuth()
+    return ''
+  }
+  return token
+}
+
+// tokenTimeout 为后端返回的剩余有效秒数，换算为绝对过期时间戳持久化
+function persistTokenExpire(tokenTimeout) {
+  const timeoutSeconds = Number(tokenTimeout || 0)
+  if (timeoutSeconds > 0) {
+    localStorage.setItem(STORAGE_KEY_TOKEN_EXPIRE_AT, String(Date.now() + timeoutSeconds * 1000))
+  } else {
+    localStorage.removeItem(STORAGE_KEY_TOKEN_EXPIRE_AT)
+  }
+}
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
-    token: localStorage.getItem('token') || '',
-    userInfo: JSON.parse(localStorage.getItem('userInfo') || 'null'),
+    token: readStoredToken(),
+    userInfo: readStoredUserInfo(),
+    // F9：标记用户信息是否已装载（内存态），配合路由守卫在刷新后恢复 roles/permissions
+    userInfoLoaded: false,
     roles: [],
     permissions: []
   }),
@@ -38,8 +80,10 @@ export const useAuthStore = defineStore('auth', {
       }
       this.roles = data.roles || []
       this.permissions = data.permissions || []
-      localStorage.setItem('token', data.token)
-      localStorage.setItem('userInfo', JSON.stringify(this.userInfo))
+      this.userInfoLoaded = true
+      localStorage.setItem(STORAGE_KEY_TOKEN, data.token)
+      localStorage.setItem(STORAGE_KEY_USER_INFO, JSON.stringify(this.userInfo))
+      persistTokenExpire(data.tokenTimeout)
       return data
     },
     async logoutAction() {
@@ -64,15 +108,17 @@ export const useAuthStore = defineStore('auth', {
       }
       this.roles = data.roles || []
       this.permissions = data.permissions || []
-      localStorage.setItem('userInfo', JSON.stringify(this.userInfo))
+      this.userInfoLoaded = true
+      localStorage.setItem(STORAGE_KEY_USER_INFO, JSON.stringify(this.userInfo))
+      persistTokenExpire(data.tokenTimeout)
     },
     clearAuth() {
       this.token = ''
       this.userInfo = null
+      this.userInfoLoaded = false
       this.roles = []
       this.permissions = []
-      localStorage.removeItem('token')
-      localStorage.removeItem('userInfo')
+      clearStoredAuth()
     }
   }
 })

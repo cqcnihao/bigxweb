@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="http://www.bigweb.com/flow"
+             id="procurement-request-def">
+
+    <process id="procurement-request" name="采购申请流程" isExecutable="true">
+
+        <startEvent id="startEvent" name="提交采购申请"/>
+
+        <!-- 部门经理审批 -->
+        <userTask id="deptManagerApproval" name="部门经理审批">
+            <documentation>审核采购需求合理性</documentation>
+        </userTask>
+
+        <!-- 金额网关 -->
+        <exclusiveGateway id="amountGateway" name="采购金额判断"/>
+
+        <!-- 采购部经理审批（>10000） -->
+        <userTask id="purchaseManagerApproval" name="采购部经理审批">
+            <documentation>中等金额采购审批</documentation>
+        </userTask>
+
+        <!-- 分管副总审批（>100000） -->
+        <userTask id="vpApproval" name="分管副总审批">
+            <documentation>大额采购需副总审批</documentation>
+        </userTask>
+
+        <!-- 财务确认 -->
+        <userTask id="financeConfirm" name="财务确认预算">
+            <documentation>确认预算额度</documentation>
+        </userTask>
+
+        <!-- 采购执行 -->
+        <userTask id="purchaseExecution" name="采购执行">
+            <documentation>执行采购下单</documentation>
+        </userTask>
+
+        <!-- 验收入库 -->
+        <userTask id="inspection" name="验收入库">
+            <documentation>确认收货并入库</documentation>
+        </userTask>
+
+        <endEvent id="completedEnd" name="采购完成"/>
+
+        <sequenceFlow id="flow1" sourceRef="startEvent" targetRef="deptManagerApproval"/>
+        <sequenceFlow id="flow2" sourceRef="deptManagerApproval" targetRef="amountGateway"/>
+
+        <sequenceFlow id="flow_small" sourceRef="amountGateway" targetRef="financeConfirm">
+            <conditionExpression xsi:type="tFormalExpression"
+                xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${amount &lt;= 10000}</conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_medium" sourceRef="amountGateway" targetRef="purchaseManagerApproval">
+            <conditionExpression xsi:type="tFormalExpression"
+                xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${amount &gt; 10000 and amount &lt;= 100000}</conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_large" sourceRef="amountGateway" targetRef="vpApproval">
+            <conditionExpression xsi:type="tFormalExpression"
+                xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${amount &gt; 100000}</conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="flow3" sourceRef="purchaseManagerApproval" targetRef="financeConfirm"/>
+        <sequenceFlow id="flow4" sourceRef="vpApproval" targetRef="financeConfirm"/>
+        <sequenceFlow id="flow5" sourceRef="financeConfirm" targetRef="purchaseExecution"/>
+        <sequenceFlow id="flow6" sourceRef="purchaseExecution" targetRef="inspection"/>
+        <sequenceFlow id="flow7" sourceRef="inspection" targetRef="completedEnd"/>
+
+    </process>
+</definitions>

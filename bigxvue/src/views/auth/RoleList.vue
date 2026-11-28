@@ -30,8 +30,8 @@
     </el-table>
     <el-pagination
       class="pagination"
-      v-model:current-page="queryForm.pageNum"
-      v-model:page-size="queryForm.pageSize"
+      v-model:current-page="queryForm.current"
+      v-model:page-size="queryForm.size"
       :total="total"
       layout="total, sizes, prev, pager, next, jumper"
       @size-change="loadData"
@@ -81,9 +81,8 @@
 </template>
 
 <script setup>
-import { ref, nextTick, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Search, Refresh, Edit, Delete, Lock } from '@element-plus/icons-vue'
+import { ref, onMounted } from 'vue'
+import { Plus, Edit, Delete, Lock } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { getRolePage, createRole, updateRole, deleteRole, assignPerms } from '@/api/role'
 import { getPermTree } from '@/api/perm'
@@ -93,7 +92,7 @@ const loading = ref(false)
 const tableData = ref([])
 const total = ref(0)
 
-const queryForm = ref({ pageNum: 1, pageSize: 10 })
+const queryForm = ref({ current: 1, size: 10 })
 const dialogVisible = ref(false)
 const isEdit = ref(false)
 const submitting = ref(false)
@@ -108,7 +107,7 @@ const checkedPermIds = ref([])
 async function loadData() {
   loading.value = true
   try {
-    const res = await getRolePage({ current: queryForm.value.pageNum, size: queryForm.value.pageSize })
+    const res = await getRolePage({ current: queryForm.value.current, size: queryForm.value.size })
     const data = res.data || {}
     tableData.value = data.records || data.list || []
     total.value = data.total || 0

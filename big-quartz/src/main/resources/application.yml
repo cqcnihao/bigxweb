@@ -1,9 +1,14 @@
 server:
   port: 8083
+  # C1 优雅停机：滚动发布时等待在途请求处理完成
+  shutdown: graceful
 
 spring:
   application:
     name: big-quartz
+  lifecycle:
+    # C1 优雅停机等待超时，超时后强制关闭
+    timeout-per-shutdown-phase: 30s
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
   datasource:
@@ -45,7 +50,9 @@ spring:
   quartz:
     job-store-type: jdbc
     jdbc:
-      initialize-schema: always
+      # C5 默认不自动建表：always 会在每次启动重建 Quartz 表并清空运行数据；
+      # 首次部署需手动执行 classpath:org/quartz/impl/jdbcjobstore/tables_mysql_innodb.sql，或临时使用初始化 profile
+      initialize-schema: never
     properties:
       org.quartz.scheduler.instanceName: BigxScheduler
       org.quartz.scheduler.instanceId: AUTO
@@ -117,7 +124,8 @@ logging:
   file:
     path: ./logs/big-quartz
   level:
-    com.cqcnihao.bigx.quartz: DEBUG
+    # C3 业务包日志默认 INFO，开发可用环境变量 LOG_LEVEL_APP=DEBUG 覆盖
+    com.cqcnihao.bigx.quartz: ${LOG_LEVEL_APP:INFO}
     # Mapper 交给 p6spy 统一输出 SQL，避免 Preparing/Parameters 双重打印
     com.cqcnihao.bigx.quartz.mapper: INFO
     org.quartz: INFO
@@ -125,12 +133,15 @@ logging:
     p6spy: INFO
 
 # p6spy SQL 打印（big-flow 经 web-common-defaults.yml import 自动获得，此处手动对齐）
-# 生产环境可用环境变量 P6SPY_ENABLED=false 关闭
+# C2 默认关闭，避免生产全量 SQL 落日志；开发环境设置环境变量 P6SPY_ENABLED=true 打开
 decorator:
   datasource:
-    enabled: ${P6SPY_ENABLED:true}
+    enabled: ${P6SPY_ENABLED:false}
     p6spy:
       enable-logging: true
       logging: slf4j
       multiline: true
       log-format: "%(currentTime)|%(executionTime)|%(category)|connection=%(connectionId)|%(sqlSingleLine)"
+      # 屏蔽 Quartz 内部 15 秒轮询 SQL（pattern 为"仅记录匹配项"，用否定前瞻排除）
+      log-filter:
+        pattern: "^(?!.*QRTZ_).*"

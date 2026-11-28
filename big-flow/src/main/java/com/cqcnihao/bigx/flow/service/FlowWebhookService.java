@@ -16,7 +16,7 @@ public interface FlowWebhookService {
     /**
      * 分页查询Webhook列表
      */
-    IPage<FlowWebhook> page(int pageNum, int pageSize, String keyword, Integer status);
+    IPage<FlowWebhook> page(int current, int size, String keyword, Integer status);
 
     /**
      * 根据ID查询Webhook

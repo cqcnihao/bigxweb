@@ -63,7 +63,6 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Edit, Delete } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { getPermTree, createPerm, updatePerm, deletePerm } from '@/api/perm'

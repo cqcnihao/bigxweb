@@ -97,11 +97,12 @@ public class FileController extends BaseController {
             return ResponseEntity.notFound().build();
         }
 
-        Path bpmnPath = Paths.get(definition.getBpmnFilePath()).normalize();
+        Path bpmnPath = Paths.get(definition.getBpmnFilePath()).toAbsolutePath().normalize();
 
-        // 路径安全校验：确保在合法存储目录内，防止路径穿越
-        Path allowedDir = Paths.get(bpmnStoragePath).normalize();
-        Path legacyDir = Paths.get(LEGACY_BPMN_PATH).normalize();
+        // 路径安全校验：确保在合法存储目录内，防止路径穿越。
+        // allowedDir 必须与 bpmnPath 同为绝对路径（相对路径的 startsWith 组件比较永远失败）
+        Path allowedDir = Paths.get(bpmnStoragePath).toAbsolutePath().normalize();
+        Path legacyDir = Paths.get(LEGACY_BPMN_PATH).toAbsolutePath().normalize();
         if (!bpmnPath.startsWith(allowedDir) && !bpmnPath.startsWith(legacyDir)) {
             log.warn("BPMN文件路径越权访问拒绝: {}", bpmnPath);
             return ResponseEntity.badRequest().build();
@@ -147,13 +148,13 @@ public class FileController extends BaseController {
      * 解析 BPMN 文件：优先从配置化存储目录查找，回退到旧版 classpath 目录
      */
     private File resolveBpmnFile(String fileName) {
-        // 1. 配置化存储目录
-        Path newPath = Paths.get(bpmnStoragePath);
+        // 1. 配置化存储目录（与上传侧一致，统一按绝对路径解析）
+        Path newPath = Paths.get(bpmnStoragePath).toAbsolutePath().normalize();
         File file = tryResolve(newPath, fileName);
         if (file != null) return file;
 
         // 2. 兼容旧版 classpath 目录
-        Path legacyPath = Paths.get(LEGACY_BPMN_PATH);
+        Path legacyPath = Paths.get(LEGACY_BPMN_PATH).toAbsolutePath().normalize();
         return tryResolve(legacyPath, fileName);
     }
 

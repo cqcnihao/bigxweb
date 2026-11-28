@@ -15,7 +15,7 @@
       </el-table-column>
       <el-table-column prop="icon" label="图标" width="80">
         <template #default="{ row }">
-          <el-icon><component :is="row.icon || 'Menu'" /></el-icon>
+          <el-icon><component :is="iconMap[row.icon] || iconMap.Menu" /></el-icon>
         </template>
       </el-table-column>
       <el-table-column prop="permission" label="绑定权限码" width="220">
@@ -84,10 +84,11 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Edit, Delete } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { getMenuTree, createMenu, updateMenu, deleteMenu } from '@/api/menu'
+// F1：菜单行图标为字符串名（来自菜单数据），经按需 iconMap 解析（替代 main.js 全量注册）
+import { iconMap } from '@/utils/icons'
 
 const authStore = useAuthStore()
 const loading = ref(false)

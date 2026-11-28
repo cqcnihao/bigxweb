@@ -43,4 +43,12 @@ public interface FlowCandidateGroupMemberService extends IRepository<FlowCandida
      * @param userIds 用户ID列表
      */
     void removeByGroupIdAndUserIds(Long groupId, List<String> userIds);
+
+    /**
+     * 根据用户ID查询其所属的所有启用候选组的组编码
+     *
+     * @param userId 用户ID
+     * @return 候选组编码列表
+     */
+    List<String> listGroupCodesByUserId(String userId);
 }

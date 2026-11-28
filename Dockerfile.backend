@@ -1,0 +1,47 @@
+# 大后端通用镜像：多阶段构建，ARG MODULE 参数化各服务模块（big-gateway / big-auth / big-business / big-flow / big-quartz）
+# 用法示例：
+#   docker build -f Dockerfile.backend --build-arg MODULE=big-gateway -t bigx/gateway:latest .
+# 注意：各服务模块需在 pom 中设置 <finalName>${project.artifactId}</finalName>
+#       （big-gateway / big-auth 已设置；big-flow / big-business / big-quartz 如未设置需补充）
+
+# ---------- 构建阶段 ----------
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /build
+
+# 先复制 pom 利用 Docker 层缓存加速依赖下载
+COPY pom.xml ./
+COPY big-core/pom.xml big-core/
+COPY big-common/pom.xml big-common/
+COPY big-utils/pom.xml big-utils/
+COPY big-web-common/pom.xml big-web-common/
+COPY big-encrypt/pom.xml big-encrypt/
+COPY big-license/pom.xml big-license/
+COPY big-gateway/pom.xml big-gateway/
+COPY big-auth/pom.xml big-auth/
+COPY big-business/pom.xml big-business/
+COPY big-quartz/pom.xml big-quartz/
+COPY big-flow/pom.xml big-flow/
+
+ARG MODULE=big-gateway
+
+RUN mvn -B -q dependency:go-offline -pl ${MODULE} -am -DskipTests || true
+
+# 再复制全部源码并构建
+COPY . .
+RUN mvn -B -q package -pl ${MODULE} -am -DskipTests
+
+# ---------- 运行阶段 ----------
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+
+ARG MODULE=big-gateway
+COPY --from=build /build/${MODULE}/target/${MODULE}.jar app.jar
+
+# 容器内以非 root 运行
+RUN useradd -r -u 1001 spring
+USER spring
+
+EXPOSE 8080
+
+# JVM 参数与配置全部通过环境变量注入（SPRING_PROFILES_ACTIVE / NACOS_ADDR / DB_* 等）
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]

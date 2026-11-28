@@ -53,12 +53,12 @@ public class FlowNotificationController extends BaseController {
     @SaCheckPermission("flow:notification:manage")
     public Result<IPage<FlowNotification>> page(
             @Parameter(description = "用户ID") @RequestParam String userId,
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int pageNum,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int pageSize,
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
+            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int size,
             @Parameter(description = "通知类型") @RequestParam(required = false) String type) {
-        log.info("分页查询通知: userId={}, pageNum={}, pageSize={}", userId, pageNum, pageSize);
+        log.info("分页查询通知: userId={}, current={}, size={}", userId, current, size);
         assertUserIdMatch(userId);
-        IPage<FlowNotification> page = notificationMessageService.pageByUser(userId, pageNum, pageSize, type);
+        IPage<FlowNotification> page = notificationMessageService.pageByUser(userId, current, size, type);
         return Result.success(page);
     }
 

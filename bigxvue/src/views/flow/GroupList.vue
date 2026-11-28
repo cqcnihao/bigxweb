@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <el-card shadow="never">
     <template #header>
       <div class="card-header">
@@ -30,7 +30,7 @@
         </template>
       </el-table-column>
     </el-table>
-    <el-pagination class="pagination" v-model:current-page="query.pageNum" v-model:page-size="query.pageSize" :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next, jumper" @size-change="loadData" @current-change="loadData" />
+    <el-pagination class="pagination" v-model:current-page="query.current" v-model:page-size="query.size" :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next, jumper" @size-change="loadData" @current-change="loadData" />
   </el-card>
   <el-dialog v-model="dialogVisible" :title="form.id ? '编辑候选组' : '新增候选组'" width="500px">
     <el-form :model="form" label-width="90px">
@@ -50,21 +50,27 @@
       <el-input v-model="newMember.userName" placeholder="用户名" style="width: 150px" />
       <el-button type="primary" @click="handleAddMember">添加</el-button>
     </div>
-    <el-table :data="members" border size="small">
-      <el-table-column prop="userId" label="用户ID" width="120" />
-      <el-table-column prop="userName" label="用户名" />
-      <el-table-column label="操作" width="80">
-        <template #default="{ row }"><el-button link type="danger" @click="handleRemoveMember(row)">移除</el-button></template>
-      </el-table-column>
-    </el-table>
+    <div style="margin-bottom: 8px" v-if="members.length">
+      <el-tag v-for="m in members" :key="m" closable style="margin: 0 8px 8px 0" @close="handleRemoveMember(m)">{{ m }}</el-tag>
+    </div>
+    <el-empty v-else description="暂无成员" :image-size="60" />
   </el-dialog>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
 import { Plus } from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import { getGroupPage, createGroup, updateGroup, deleteGroup, updateGroupStatus, getGroupMembers, addGroupMember, removeGroupMember } from '@/api/flow'
+import { useAuthStore } from '@/stores/auth'
+
+const authStore = useAuthStore()
+
+function operator() {
+  return {
+    userId: authStore.userInfo?.userId,
+    userName: authStore.userInfo?.nickname || authStore.userInfo?.username || ''
+  }
+}
 
 const loading = ref(false)
 const tableData = ref([])
@@ -72,7 +78,7 @@ const total = ref(0)
 const dialogVisible = ref(false)
 const memberVisible = ref(false)
 const form = ref({})
-const query = ref({ pageNum: 1, pageSize: 10, keyword: '' })
+const query = ref({ current: 1, size: 10, keyword: '' })
 const currentGroup = ref({})
 const members = ref([])
 const newMember = ref({ userId: '', userName: '' })
@@ -80,7 +86,7 @@ const newMember = ref({ userId: '', userName: '' })
 async function loadData() {
   loading.value = true
   try {
-    const params = { pageNum: query.value.pageNum, pageSize: query.value.pageSize }
+    const params = { current: query.value.current, size: query.value.size }
     if (query.value.keyword) params.keyword = query.value.keyword
     const res = await getGroupPage(params)
     const data = res.data || {}
@@ -89,7 +95,7 @@ async function loadData() {
   } catch (e) {} finally { loading.value = false }
 }
 
-function handleSearch() { query.value.pageNum = 1; loadData() }
+function handleSearch() { query.value.current = 1; loadData() }
 
 function openDialog(row) {
   form.value = row ? { ...row } : { groupCode: '', groupName: '', description: '', remark: '' }
@@ -98,7 +104,9 @@ function openDialog(row) {
 
 async function handleSave() {
   try {
-    if (form.value.id) { await updateGroup(form.value.id, form.value) } else { await createGroup(form.value) }
+    // 后端 create/update 均要求 @RequestParam userId/userName
+    const op = operator()
+    if (form.value.id) { await updateGroup(form.value.id, form.value, op) } else { await createGroup(form.value, op) }
     ElMessage.success('保存成功'); dialogVisible.value = false; loadData()
   } catch (e) {}
 }
@@ -123,7 +131,15 @@ async function openMemberDialog(row) {
 async function handleAddMember() {
   if (!newMember.value.userId) { ElMessage.warning('请输入用户ID'); return }
   try {
-    await addGroupMember({ groupId: currentGroup.value.id, ...newMember.value })
+    // 后端 AddGroupMembersRequest: { groupId, userIds[], userNames{userId:name} }，query 需 userId
+    await addGroupMember(
+      {
+        groupId: currentGroup.value.id,
+        userIds: [newMember.value.userId],
+        userNames: newMember.value.userName ? { [newMember.value.userId]: newMember.value.userName } : {}
+      },
+      { userId: authStore.userInfo?.userId }
+    )
     ElMessage.success('添加成功')
     const res = await getGroupMembers(currentGroup.value.id)
     members.value = res.data || []
@@ -131,9 +147,10 @@ async function handleAddMember() {
   } catch (e) {}
 }
 
-async function handleRemoveMember(row) {
+async function handleRemoveMember(userId) {
   try {
-    await removeGroupMember(currentGroup.value.id, row.userId)
+    // 后端 @RequestParam List<String> userIds（逗号分隔）
+    await removeGroupMember(currentGroup.value.id, userId)
     ElMessage.success('移除成功')
     const res = await getGroupMembers(currentGroup.value.id)
     members.value = res.data || []

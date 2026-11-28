@@ -38,14 +38,14 @@ public interface FlowInstanceService extends IRepository<FlowInstance> {
     /**
      * 分页查询流程实例列表
      * 
-     * @param pageNum 页码（从1开始）
-     * @param pageSize 每页大小
+     * @param current 页码（从1开始）
+     * @param size 每页大小
      * @param flowDefinitionId 流程定义ID
      * @param status 状态
      * @param startUserId 发起人ID
      * @return 分页结果
      */
-    IPage<FlowInstance> pageInstances(int pageNum, int pageSize, Long flowDefinitionId, Integer status, Long startUserId);
+    IPage<FlowInstance> pageInstances(int current, int size, Long flowDefinitionId, Integer status, Long startUserId);
 
     /**
      * 查询我的流程实例（发起的）
@@ -116,8 +116,8 @@ public interface FlowInstanceService extends IRepository<FlowInstance> {
     /**
      * 分页查询流程实例（支持时间范围）
      *
-     * @param pageNum      页码
-     * @param pageSize     每页大小
+     * @param current      页码
+     * @param size     每页大小
      * @param flowDefinitionId 流程定义ID
      * @param status       状态
      * @param startUserId  发起人ID
@@ -125,17 +125,17 @@ public interface FlowInstanceService extends IRepository<FlowInstance> {
      * @param startTimeTo   开始时间止
      * @return 分页结果
      */
-    IPage<FlowInstance> pageInstances(int pageNum, int pageSize, Long flowDefinitionId, Integer status,
+    IPage<FlowInstance> pageInstances(int current, int size, Long flowDefinitionId, Integer status,
                                        Long startUserId, LocalDateTime startTimeFrom, LocalDateTime startTimeTo);
 
     /**
      * 全局搜索流程实例（按标题、业务主键、发起人姓名模糊匹配）
      *
-     * @param pageNum  页码
-     * @param pageSize 每页大小
+     * @param current  页码
+     * @param size 每页大小
      * @param keyword  搜索关键词
      * @param status   状态（可选）
      * @return 分页结果
      */
-    IPage<FlowInstance> searchInstances(int pageNum, int pageSize, String keyword, Integer status);
+    IPage<FlowInstance> searchInstances(int current, int size, String keyword, Integer status);
 }

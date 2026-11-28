@@ -288,3 +288,222 @@ WHERE `module` = 'business'
 INSERT IGNORE INTO `sys_role_permission` (`role_code`, `perm_code`)
 SELECT 'user', `perm_code` FROM `sys_permission`
 WHERE `module` = 'business' AND `perm_code` LIKE '%:view';
+
+-- =========================================================================
+-- 流程模块（flow）权限码合并（2026-11-26）
+-- -------------------------------------------------------------------------
+-- 背景：big-flow 所有 Controller 的 @SaCheckPermission 经
+--   DelegatingStpInterface → SaTokenPermissionLoader 校验，数据来源是
+--   本库 sys_permission（并非 big-flow 的 flow_permission 表，那三张表
+--   仅被展示类 Controller 读写，不参与鉴权）。
+-- 把 flow:xxx 码补录到 sys_permission 即完成权限体系统一：
+--   1) big-flow 后端鉴权自动生效；
+--   2) 登录响应 permissions 直接包含 flow:xxx，前端无需二次请求。
+-- 幂等：全部 INSERT IGNORE，可对已部署库重复执行。
+-- =========================================================================
+
+INSERT IGNORE INTO `sys_permission` (`perm_code`, `perm_name`, `resource_type`, `module`, `parent_id`, `sort`, `status`) VALUES
+('flow:definition:list',    '查看流程定义', 1, 'flow', 0,  1, 1),
+('flow:definition:create',  '创建流程定义', 1, 'flow', 0,  2, 1),
+('flow:definition:update',  '修改流程定义', 1, 'flow', 0,  3, 1),
+('flow:definition:delete',  '删除流程定义', 1, 'flow', 0,  4, 1),
+('flow:definition:publish', '发布流程定义', 1, 'flow', 0,  5, 1),
+('flow:definition:suspend', '停用流程定义', 1, 'flow', 0,  6, 1),
+('flow:definition:resume',  '恢复流程定义', 1, 'flow', 0,  7, 1),
+('flow:instance:start',     '发起流程',     1, 'flow', 0, 10, 1),
+('flow:instance:list',      '查看流程实例', 1, 'flow', 0, 11, 1),
+('flow:instance:my',        '查看我的流程', 1, 'flow', 0, 12, 1),
+('flow:instance:terminate', '终止流程',     1, 'flow', 0, 13, 1),
+('flow:instance:suspend',   '挂起流程',     1, 'flow', 0, 14, 1),
+('flow:instance:resume',    '恢复流程',     1, 'flow', 0, 15, 1),
+('flow:instance:diagram',   '查看流程图',   1, 'flow', 0, 16, 1),
+('flow:instance:approvals', '查看审批记录', 1, 'flow', 0, 17, 1),
+('flow:instance:urge',      '催办流程',     1, 'flow', 0, 18, 1),
+('flow:instance:withdraw',  '撤回流程',     1, 'flow', 0, 19, 1),
+('flow:task:pending',       '查看待办任务', 1, 'flow', 0, 20, 1),
+('flow:task:claimable',     '查看可拾取任务', 1, 'flow', 0, 21, 1),
+('flow:task:completed',     '查看已办任务', 1, 'flow', 0, 22, 1),
+('flow:task:list',          '查看任务列表', 1, 'flow', 0, 23, 1),
+('flow:task:claim',         '拾取任务',     1, 'flow', 0, 24, 1),
+('flow:task:unclaim',       '归还任务',     1, 'flow', 0, 25, 1),
+('flow:task:complete',      '审批任务',     1, 'flow', 0, 26, 1),
+('flow:task:transfer',      '转办任务',     1, 'flow', 0, 27, 1),
+('flow:task:delegate',      '委派任务',     1, 'flow', 0, 28, 1),
+('flow:task:reject',        '驳回任务',     1, 'flow', 0, 29, 1),
+('flow:task:addSign',       '加签任务',     1, 'flow', 0, 30, 1),
+('flow:task:cc',            '抄送/知会',    1, 'flow', 0, 31, 1),
+('flow:category:create',    '创建流程分类', 1, 'flow', 0, 40, 1),
+('flow:category:update',    '修改流程分类', 1, 'flow', 0, 41, 1),
+('flow:category:delete',    '删除流程分类', 1, 'flow', 0, 42, 1),
+('flow:form:create',        '创建表单',     1, 'flow', 0, 45, 1),
+('flow:form:update',        '修改表单',     1, 'flow', 0, 46, 1),
+('flow:form:publish',       '发布表单',     1, 'flow', 0, 47, 1),
+('flow:form:delete',        '删除表单',     1, 'flow', 0, 48, 1),
+('flow:template:list',      '查看审批模板', 1, 'flow', 0, 50, 1),
+('flow:template:create',    '创建审批模板', 1, 'flow', 0, 51, 1),
+('flow:template:update',    '修改审批模板', 1, 'flow', 0, 52, 1),
+('flow:template:delete',    '删除审批模板', 1, 'flow', 0, 53, 1),
+('flow:statistics:dashboard','查看仪表板',  1, 'flow', 0, 60, 1),
+('flow:statistics:timeout', '查看超时任务', 1, 'flow', 0, 61, 1),
+('flow:version:publish',    '发布版本',     1, 'flow', 0, 62, 1),
+('flow:version:rollback',   '回滚版本',     1, 'flow', 0, 63, 1),
+('flow:migration:manage',   '管理流程迁移', 1, 'flow', 0, 65, 1),
+('flow:migration:list',     '查看归档列表', 1, 'flow', 0, 66, 1),
+('flow:migration:restore',  '恢复归档实例', 1, 'flow', 0, 67, 1),
+('flow:migration:stats',    '查看归档统计', 1, 'flow', 0, 68, 1),
+('flow:sla:list',           '查看SLA配置',  1, 'flow', 0, 70, 1),
+('flow:sla:create',         '创建SLA配置',  1, 'flow', 0, 71, 1),
+('flow:sla:update',         '修改SLA配置',  1, 'flow', 0, 72, 1),
+('flow:sla:delete',         '删除SLA配置',  1, 'flow', 0, 73, 1),
+('flow:sla:check',          '执行SLA检查',  1, 'flow', 0, 74, 1),
+('flow:log:list',           '查看操作日志', 1, 'flow', 0, 75, 1),
+('flow:log:clean',          '清理操作日志', 1, 'flow', 0, 76, 1),
+('flow:log:stats',          '查看日志统计', 1, 'flow', 0, 77, 1),
+('flow:log:export',         '导出操作日志', 1, 'flow', 0, 78, 1),
+('flow:role:assign',        '分配/取消角色', 1, 'flow', 0, 80, 1),
+('flow:role:list',          '查看角色分配', 1, 'flow', 0, 81, 1),
+('flow:consistency:check',  '触发一致性检查', 1, 'flow', 0, 82, 1),
+('flow:attachment:manage',  '管理流程附件', 1, 'flow', 0, 83, 1),
+('flow:notification:manage','管理我的通知', 1, 'flow', 0, 84, 1),
+('flow:webhook:list',       '查看Webhook列表', 1, 'flow', 0, 90, 1),
+('flow:webhook:view',       '查看Webhook详情', 1, 'flow', 0, 91, 1),
+('flow:webhook:create',     '创建Webhook',  1, 'flow', 0, 92, 1),
+('flow:webhook:update',     '更新Webhook',  1, 'flow', 0, 93, 1),
+('flow:webhook:delete',     '删除Webhook',  1, 'flow', 0, 94, 1),
+('flow:webhook:test',       '测试Webhook',  1, 'flow', 0, 95, 1),
+('flow:webhook:trigger',    '手动触发Webhook', 1, 'flow', 0, 96, 1),
+('flow:escalation:list',    '查看升级规则', 1, 'flow', 0, 100, 1),
+('flow:escalation:view',    '查看升级规则详情', 1, 'flow', 0, 101, 1),
+('flow:escalation:create',  '创建升级规则', 1, 'flow', 0, 102, 1),
+('flow:escalation:update',  '更新升级规则', 1, 'flow', 0, 103, 1),
+('flow:escalation:delete',  '删除升级规则', 1, 'flow', 0, 104, 1),
+('flow:escalation:execute', '执行升级检查', 1, 'flow', 0, 105, 1),
+('flow:variable:list',      '查看流程变量', 1, 'flow', 0, 110, 1),
+('flow:variable:set',       '设置流程变量', 1, 'flow', 0, 111, 1),
+('flow:variable:delete',    '删除流程变量', 1, 'flow', 0, 112, 1),
+('flow:permission:manage',  '管理流程权限', 1, 'flow', 0, 115, 1),
+('flow:candidate-group:list',          '查看候选组',     1, 'flow', 0, 120, 1),
+('flow:candidate-group:create',        '创建候选组',     1, 'flow', 0, 121, 1),
+('flow:candidate-group:update',        '更新候选组',     1, 'flow', 0, 122, 1),
+('flow:candidate-group:delete',        '删除候选组',     1, 'flow', 0, 123, 1),
+('flow:candidate-group:manage-members','管理候选组成员', 1, 'flow', 0, 124, 1);
+
+-- admin 补齐全部流程权限（上面的 admin 全量 seed 在本节之前执行，需单独补）
+INSERT IGNORE INTO `sys_role_permission` (`role_code`, `perm_code`)
+SELECT 'admin', `perm_code` FROM `sys_permission` WHERE `module` = 'flow';
+
+-- 流程角色（与 big-flow flow_role 五角色对齐，用户授权统一走 sys_user_role）
+INSERT IGNORE INTO `sys_role` (`id`, `role_code`, `role_name`, `description`, `sort`, `data_scope`, `status`) VALUES
+(11, 'flow_admin',    '流程管理员', '流程中心超级管理员，拥有全部流程权限', 11, 1, 1),
+(12, 'flow_designer', '流程设计员', '负责流程定义的设计与发布',           12, 2, 1),
+(13, 'flow_auditor',  '审批人员',   '处理待审批任务',                     13, 4, 1),
+(14, 'flow_user',     '普通用户',   '可发起流程、查看自己的流程',         14, 4, 1),
+(15, 'flow_viewer',   '流程查看员', '仅查看权限，无操作权限',             15, 3, 1);
+
+-- flow_admin：全部流程权限
+INSERT IGNORE INTO `sys_role_permission` (`role_code`, `perm_code`)
+SELECT 'flow_admin', `perm_code` FROM `sys_permission` WHERE `module` = 'flow';
+
+-- flow_designer：设计/发布/迁移/统计/日志等（对齐 big-flow seed）
+INSERT IGNORE INTO `sys_role_permission` (`role_code`, `perm_code`) VALUES
+('flow_designer', 'flow:definition:list'),
+('flow_designer', 'flow:definition:create'),
+('flow_designer', 'flow:definition:update'),
+('flow_designer', 'flow:definition:publish'),
+('flow_designer', 'flow:definition:suspend'),
+('flow_designer', 'flow:definition:resume'),
+('flow_designer', 'flow:category:create'),
+('flow_designer', 'flow:category:update'),
+('flow_designer', 'flow:category:delete'),
+('flow_designer', 'flow:form:create'),
+('flow_designer', 'flow:form:update'),
+('flow_designer', 'flow:form:publish'),
+('flow_designer', 'flow:form:delete'),
+('flow_designer', 'flow:instance:list'),
+('flow_designer', 'flow:instance:diagram'),
+('flow_designer', 'flow:instance:approvals'),
+('flow_designer', 'flow:task:list'),
+('flow_designer', 'flow:task:completed'),
+('flow_designer', 'flow:statistics:dashboard'),
+('flow_designer', 'flow:version:publish'),
+('flow_designer', 'flow:version:rollback'),
+('flow_designer', 'flow:template:list'),
+('flow_designer', 'flow:template:create'),
+('flow_designer', 'flow:template:update'),
+('flow_designer', 'flow:sla:list'),
+('flow_designer', 'flow:sla:create'),
+('flow_designer', 'flow:sla:update'),
+('flow_designer', 'flow:log:list'),
+('flow_designer', 'flow:log:stats'),
+('flow_designer', 'flow:log:export'),
+('flow_designer', 'flow:role:list'),
+('flow_designer', 'flow:consistency:check'),
+('flow_designer', 'flow:attachment:manage'),
+('flow_designer', 'flow:notification:manage'),
+('flow_designer', 'flow:webhook:list'),
+('flow_designer', 'flow:webhook:view'),
+('flow_designer', 'flow:escalation:list'),
+('flow_designer', 'flow:escalation:view'),
+('flow_designer', 'flow:variable:list'),
+('flow_designer', 'flow:migration:list'),
+('flow_designer', 'flow:migration:manage'),
+('flow_designer', 'flow:migration:stats'),
+('flow_designer', 'flow:candidate-group:list');
+
+-- flow_auditor：任务审批 + 我的流程 + 通知
+INSERT IGNORE INTO `sys_role_permission` (`role_code`, `perm_code`) VALUES
+('flow_auditor', 'flow:task:pending'),
+('flow_auditor', 'flow:task:claimable'),
+('flow_auditor', 'flow:task:completed'),
+('flow_auditor', 'flow:task:list'),
+('flow_auditor', 'flow:task:claim'),
+('flow_auditor', 'flow:task:unclaim'),
+('flow_auditor', 'flow:task:complete'),
+('flow_auditor', 'flow:task:reject'),
+('flow_auditor', 'flow:task:transfer'),
+('flow_auditor', 'flow:task:delegate'),
+('flow_auditor', 'flow:task:addSign'),
+('flow_auditor', 'flow:task:cc'),
+('flow_auditor', 'flow:instance:list'),
+('flow_auditor', 'flow:instance:my'),
+('flow_auditor', 'flow:instance:diagram'),
+('flow_auditor', 'flow:instance:approvals'),
+('flow_auditor', 'flow:definition:list'),
+('flow_auditor', 'flow:notification:manage');
+
+-- flow_user：发起/撤回/催办 + 任务基础 + 收藏/通知
+INSERT IGNORE INTO `sys_role_permission` (`role_code`, `perm_code`) VALUES
+('flow_user', 'flow:instance:start'),
+('flow_user', 'flow:instance:withdraw'),
+('flow_user', 'flow:instance:my'),
+('flow_user', 'flow:instance:list'),
+('flow_user', 'flow:instance:diagram'),
+('flow_user', 'flow:instance:approvals'),
+('flow_user', 'flow:instance:urge'),
+('flow_user', 'flow:task:pending'),
+('flow_user', 'flow:task:claimable'),
+('flow_user', 'flow:task:completed'),
+('flow_user', 'flow:task:claim'),
+('flow_user', 'flow:task:unclaim'),
+('flow_user', 'flow:task:list'),
+('flow_user', 'flow:definition:list'),
+('flow_user', 'flow:attachment:manage'),
+('flow_user', 'flow:notification:manage');
+
+-- flow_viewer：只读
+INSERT IGNORE INTO `sys_role_permission` (`role_code`, `perm_code`) VALUES
+('flow_viewer', 'flow:definition:list'),
+('flow_viewer', 'flow:instance:list'),
+('flow_viewer', 'flow:instance:diagram'),
+('flow_viewer', 'flow:instance:approvals'),
+('flow_viewer', 'flow:task:list'),
+('flow_viewer', 'flow:task:completed'),
+('flow_viewer', 'flow:statistics:dashboard');
+
+-- manager / user：流程只读 + 发起基础（可按需在角色管理页调整）
+INSERT IGNORE INTO `sys_role_permission` (`role_code`, `perm_code`)
+SELECT 'manager', `perm_code` FROM `sys_permission`
+WHERE `module` = 'flow' AND (`perm_code` LIKE '%:list' OR `perm_code` IN ('flow:statistics:dashboard', 'flow:task:pending', 'flow:task:completed'));
+INSERT IGNORE INTO `sys_role_permission` (`role_code`, `perm_code`)
+SELECT 'user', `perm_code` FROM `sys_permission`
+WHERE `perm_code` IN ('flow:definition:list', 'flow:instance:my', 'flow:instance:diagram', 'flow:task:pending', 'flow:task:completed', 'flow:notification:manage');

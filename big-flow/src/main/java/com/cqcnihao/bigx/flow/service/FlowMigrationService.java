@@ -68,12 +68,12 @@ public interface FlowMigrationService {
     /**
      * 查询已归档实例
      * 
-     * @param pageNum 页码
-     * @param pageSize 每页数量
+     * @param current 页码
+     * @param size 每页数量
      * @param keyword 关键词
      * @return 归档实例列表和分页信息
      */
-    Map<String, Object> listArchivedInstances(int pageNum, int pageSize, String keyword);
+    Map<String, Object> listArchivedInstances(int current, int size, String keyword);
 
     /**
      * 恢复归档实例

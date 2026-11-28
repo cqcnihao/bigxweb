@@ -17,17 +17,17 @@
         <template v-for="(group, gi) in groupedMenus" :key="gi">
           <el-sub-menu v-if="group.group" :index="'__group_' + gi">
             <template #title>
-              <el-icon><component :is="group.icon || 'Folder'" /></el-icon>
+              <el-icon><component :is="iconMap[group.icon] || iconMap.Folder" /></el-icon>
               <span>{{ group.group }}</span>
             </template>
             <el-menu-item v-for="item in group.items" :key="item.path" :index="'/' + item.path">
-              <el-icon><component :is="item.meta.icon" /></el-icon>
+              <el-icon><component :is="iconMap[item.meta.icon]" /></el-icon>
               <template #title>{{ item.meta.title }}</template>
             </el-menu-item>
           </el-sub-menu>
           <template v-else>
             <el-menu-item v-for="item in group.items" :key="item.path" :index="'/' + item.path">
-              <el-icon><component :is="item.meta.icon" /></el-icon>
+              <el-icon><component :is="iconMap[item.meta.icon]" /></el-icon>
               <template #title>{{ item.meta.title }}</template>
             </el-menu-item>
           </template>
@@ -81,7 +81,9 @@
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { ElMessageBox, ElMessage } from 'element-plus'
+// F1：图标按需引入（替代 main.js 全量注册）；动态字符串图标经 iconMap 解析
+import { Monitor, Fold, Expand, User, ArrowDown } from '@element-plus/icons-vue'
+import { iconMap } from '@/utils/icons'
 
 const collapsed = ref(false)
 const route = useRoute()

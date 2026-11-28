@@ -60,8 +60,8 @@ spring:
         wall:
           enabled: true
           config:
-            # 允许批量执行
-            multi-statement-allow: true
+            # S10 多语句放大会放宽 SQL 防火墙（堆叠注入风险），与各服务模块 application.yml 对齐保持关闭；如确有多语句需求需单独评估
+            multi-statement-allow: false
             # 禁止DROP表
             drop-table-allow: false
       

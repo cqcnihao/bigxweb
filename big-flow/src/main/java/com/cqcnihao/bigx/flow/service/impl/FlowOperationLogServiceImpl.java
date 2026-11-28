@@ -72,8 +72,8 @@ public class FlowOperationLogServiceImpl
     private static final DateTimeFormatter FILE_DT_FMT = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
 
     @Override
-    public IPage<FlowOperationLog> pageLogs(int pageNum, int pageSize, String module, String type, String status) {
-        pageSize = Math.min(pageSize, MAX_PAGE_SIZE);
+    public IPage<FlowOperationLog> pageLogs(int current, int size, String module, String type, String status) {
+        size = Math.min(size, MAX_PAGE_SIZE);
         LambdaQueryWrapper<FlowOperationLog> wrapper = new LambdaQueryWrapper<>();
         if (module != null && !module.isBlank()) {
             wrapper.eq(FlowOperationLog::getModule, module);
@@ -85,7 +85,7 @@ public class FlowOperationLogServiceImpl
             wrapper.eq(FlowOperationLog::getStatus, status);
         }
         wrapper.orderByDesc(FlowOperationLog::getOperateTime);
-        return page(new Page<>(pageNum, pageSize), wrapper);
+        return page(new Page<>(current, size), wrapper);
     }
 
     /**
@@ -154,10 +154,8 @@ public class FlowOperationLogServiceImpl
         }
         if (start != null) wrapper.ge(FlowOperationLog::getOperateTime, start);
         if (end != null) wrapper.le(FlowOperationLog::getOperateTime, end);
-        wrapper.orderByDesc(FlowOperationLog::getOperateTime);
-        wrapper.last("LIMIT 10000");
-
-        List<FlowOperationLog> logs = list(wrapper);
+        // 增加 id 作为兜底排序键，避免 operateTime 相同时分页游标出现重复/漏行
+        wrapper.orderByDesc(FlowOperationLog::getOperateTime, FlowOperationLog::getId);
 
         String timestamp = LocalDateTime.now().format(FILE_DT_FMT);
         String fileName = "operation_log_" + timestamp + ".csv";
@@ -167,31 +165,49 @@ public class FlowOperationLogServiceImpl
             Files.createDirectories(exportDir);
             Path filePath = exportDir.resolve(fileName);
 
+            long exported = 0;
             try (BufferedWriter writer = Files.newBufferedWriter(filePath, StandardCharsets.UTF_8)) {
                 // BOM for Excel 兼容
                 writer.write('\uFEFF');
                 writer.write("操作人ID,操作人名称,模块,操作类型,描述,请求URI,状态,耗时(毫秒),操作时间");
                 writer.newLine();
-                for (FlowOperationLog logEntry : logs) {
-                    writer.write(String.format("\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",%d,%s",
-                            esc(logEntry.getOperatorId()),
-                            esc(logEntry.getOperatorName()),
-                            esc(logEntry.getModule()),
-                            esc(logEntry.getType()),
-                            esc(logEntry.getDescription()),
-                            esc(logEntry.getRequestUri()),
-                            esc(logEntry.getStatus()),
-                            logEntry.getDuration() != null ? logEntry.getDuration() : 0L,
-                            logEntry.getOperateTime() != null ? logEntry.getOperateTime().toString() : ""));
-                    writer.newLine();
+
+                // P1-5：分页游标分批导出，替代原 last("LIMIT 10000") 一次性拉取到内存
+                final int batchSize = 1000;
+                long pageNo = 1;
+                while (true) {
+                    Page<FlowOperationLog> page = page(new Page<>(pageNo, batchSize, false), wrapper);
+                    List<FlowOperationLog> batch = page.getRecords();
+                    if (batch.isEmpty()) {
+                        break;
+                    }
+                    for (FlowOperationLog logEntry : batch) {
+                        writer.write(String.format("\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",%d,%s",
+                                esc(logEntry.getOperatorId()),
+                                esc(logEntry.getOperatorName()),
+                                esc(logEntry.getModule()),
+                                esc(logEntry.getType()),
+                                esc(logEntry.getDescription()),
+                                esc(logEntry.getRequestUri()),
+                                esc(logEntry.getStatus()),
+                                logEntry.getDuration() != null ? logEntry.getDuration() : 0L,
+                                logEntry.getOperateTime() != null ? logEntry.getOperateTime().toString() : ""));
+                        writer.newLine();
+                    }
+                    exported += batch.size();
+                    if (batch.size() < batchSize) {
+                        break;
+                    }
+                    pageNo++;
                 }
             }
             log.info("导出操作日志成功: format={}, module={}, records={}, file={}",
-                    format, module, logs.size(), filePath.toAbsolutePath());
+                    format, module, exported, filePath.toAbsolutePath());
             return filePath.toAbsolutePath().toString();
         } catch (IOException e) {
             log.error("导出操作日志失败", e);
-            throw new RuntimeException("导出操作日志失败: " + e.getMessage(), e);
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new RuntimeException("导出操作日志失败，请稍后重试", e);
         }
     }
 

@@ -86,8 +86,8 @@ public class FlowWebhookServiceImpl extends AbstractRepository<FlowWebhookMapper
     });
 
     @Override
-    public IPage<FlowWebhook> page(int pageNum, int pageSize, String keyword, Integer status) {
-        Page<FlowWebhook> page = new Page<>(pageNum, pageSize);
+    public IPage<FlowWebhook> page(int current, int size, String keyword, Integer status) {
+        Page<FlowWebhook> page = new Page<>(current, size);
         LambdaQueryWrapper<FlowWebhook> wrapper = new LambdaQueryWrapper<>();
 
         if (keyword != null && !keyword.isEmpty()) {
@@ -349,9 +349,10 @@ public class FlowWebhookServiceImpl extends AbstractRepository<FlowWebhookMapper
         builder.header("X-Webhook-Source", "web-flow");
 
         if (webhook.getHeaders() != null && !webhook.getHeaders().isEmpty()) {
-            Map<String, String> customHeaders = objectMapper.readValue(webhook.getHeaders(), Map.class);
-            for (Map.Entry<String, String> entry : customHeaders.entrySet()) {
-                builder.header(entry.getKey(), entry.getValue());
+            // 使用通配符 Map 接收反序列化结果，避免 raw Map 赋给 Map<String,String> 的 unchecked 警告
+            Map<?, ?> customHeaders = objectMapper.readValue(webhook.getHeaders(), Map.class);
+            for (Map.Entry<?, ?> entry : customHeaders.entrySet()) {
+                builder.header(String.valueOf(entry.getKey()), String.valueOf(entry.getValue()));
             }
         }
 

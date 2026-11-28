@@ -38,12 +38,12 @@ public class FlowApprovalTemplateController extends BaseController {
     @Operation(summary = "分页查询模板", description = "分页查询审批意见模板")
     @SaCheckPermission("flow:template:list")
     public Result<IPage<FlowApprovalTemplate>> page(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int pageNum,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int pageSize,
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
+            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int size,
             @Parameter(description = "模板名称") @RequestParam(required = false) String templateName,
             @Parameter(description = "分类") @RequestParam(required = false) String category) {
-        log.info("分页查询审批模板: pageNum={}, pageSize={}, templateName={}, category={}", pageNum, pageSize, templateName, category);
-        IPage<FlowApprovalTemplate> page = flowApprovalTemplateService.pageTemplates(pageNum, pageSize, templateName, category);
+        log.info("分页查询审批模板: current={}, size={}, templateName={}, category={}", current, size, templateName, category);
+        IPage<FlowApprovalTemplate> page = flowApprovalTemplateService.pageTemplates(current, size, templateName, category);
         return Result.success(page);
     }
 

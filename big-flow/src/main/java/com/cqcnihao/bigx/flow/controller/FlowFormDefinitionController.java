@@ -47,12 +47,12 @@ public class FlowFormDefinitionController extends BaseController {
     @Operation(summary = "分页查询表单列表", description = "支持分页的流程表单查询")
     @SaCheckPermission("flow:definition:list")
     public Result<IPage<FlowFormDefinition>> page(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int pageNum,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int pageSize,
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
+            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int size,
             @Parameter(description = "表单名称") @RequestParam(required = false) String formName,
             @Parameter(description = "状态") @RequestParam(required = false) Integer status) {
-        log.info("分页查询表单: pageNum={}, pageSize={}, formName={}", pageNum, pageSize, formName);
-        IPage<FlowFormDefinition> page = flowFormDefinitionService.pageForms(pageNum, pageSize, formName, status);
+        log.info("分页查询表单: current={}, size={}, formName={}", current, size, formName);
+        IPage<FlowFormDefinition> page = flowFormDefinitionService.pageForms(current, size, formName, status);
         return Result.success(page);
     }
 

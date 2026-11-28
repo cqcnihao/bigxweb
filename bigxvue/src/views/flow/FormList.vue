@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <el-card shadow="never">
     <template #header>
       <div class="card-header">
@@ -30,7 +30,7 @@
         </template>
       </el-table-column>
     </el-table>
-    <el-pagination class="pagination" v-model:current-page="query.pageNum" v-model:page-size="query.pageSize" :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next, jumper" @size-change="loadData" @current-change="loadData" />
+    <el-pagination class="pagination" v-model:current-page="query.current" v-model:page-size="query.size" :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next, jumper" @size-change="loadData" @current-change="loadData" />
   </el-card>
   <el-dialog v-model="dialogVisible" :title="form.id ? '编辑表单' : '新增表单'" width="650px">
     <el-form :model="form" label-width="100px">
@@ -49,7 +49,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { Plus } from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import { getFormPage, createForm, updateForm, publishForm, deleteForm } from '@/api/flow'
 
 const loading = ref(false)
@@ -57,12 +56,12 @@ const tableData = ref([])
 const total = ref(0)
 const dialogVisible = ref(false)
 const form = ref({})
-const query = ref({ pageNum: 1, pageSize: 10, formName: '' })
+const query = ref({ current: 1, size: 10, formName: '' })
 
 async function loadData() {
   loading.value = true
   try {
-    const params = { pageNum: query.value.pageNum, pageSize: query.value.pageSize }
+    const params = { current: query.value.current, size: query.value.size }
     if (query.value.formName) params.formName = query.value.formName
     const res = await getFormPage(params)
     const data = res.data || {}
@@ -71,7 +70,7 @@ async function loadData() {
   } catch (e) {} finally { loading.value = false }
 }
 
-function handleSearch() { query.value.pageNum = 1; loadData() }
+function handleSearch() { query.value.current = 1; loadData() }
 
 function openDialog(row) {
   form.value = row ? { ...row } : { formCode: '', formName: '', description: '', formSchema: '' }

@@ -1,6 +1,7 @@
 package com.cqcnihao.bigx.flow.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.repository.AbstractRepository;
 import com.cqcnihao.bigx.core.exception.BusinessException;
 import com.cqcnihao.bigx.flow.entity.FlowDefinition;
@@ -99,10 +100,21 @@ public class FlowUserFavoriteServiceImpl extends AbstractRepository<FlowUserFavo
                .orderByDesc(FlowUserFavorite::getCreateTime);
         
         List<FlowUserFavorite> favorites = list(wrapper);
-        
-        // 关联查询流程定义信息
+
+        // P1-1：收集流程定义ID后批量查询，避免 stream 中逐条 getById 造成 N+1
+        List<Long> definitionIds = favorites.stream()
+                .map(FlowUserFavorite::getFlowDefinitionId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        Map<Long, FlowDefinition> definitionMap = definitionIds.isEmpty()
+                ? Collections.emptyMap()
+                : flowDefinitionService.listByIds(definitionIds).stream()
+                        .collect(Collectors.toMap(FlowDefinition::getId, d -> d));
+
+        // 关联流程定义信息
         List<Map<String, Object>> result = favorites.stream().map(fav -> {
-            FlowDefinition definition = flowDefinitionService.getById(fav.getFlowDefinitionId());
+            FlowDefinition definition = definitionMap.get(fav.getFlowDefinitionId());
             Map<String, Object> map = new LinkedHashMap<>();
             
             if (definition != null) {
@@ -140,14 +152,27 @@ public class FlowUserFavoriteServiceImpl extends AbstractRepository<FlowUserFavo
         LambdaQueryWrapper<FlowUserFavorite> wrapper = new LambdaQueryWrapper<>();
         wrapper.select(FlowUserFavorite::getFlowDefinitionId)
                .groupBy(FlowUserFavorite::getFlowDefinitionId)
-               .orderByDesc(FlowUserFavorite::getFlowDefinitionId)
-               .last("LIMIT " + limit);
-        
-        List<FlowUserFavorite> favorites = list(wrapper);
-        
+               .orderByDesc(FlowUserFavorite::getFlowDefinitionId);
+
+        // S9：limit 做边界校验后走 MyBatis-Plus 分页参数，避免 SQL 片段拼接注入风险
+        int safeLimit = Math.min(Math.max(limit, 1), 100);
+        Page<FlowUserFavorite> page = page(new Page<>(1, safeLimit, false), wrapper);
+        List<FlowUserFavorite> favorites = page.getRecords();
+
+        // P1-1：批量查询流程定义，避免逐条 getById 造成 N+1
+        List<Long> definitionIds = favorites.stream()
+                .map(FlowUserFavorite::getFlowDefinitionId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        Map<Long, FlowDefinition> definitionMap = definitionIds.isEmpty()
+                ? Collections.emptyMap()
+                : flowDefinitionService.listByIds(definitionIds).stream()
+                        .collect(Collectors.toMap(FlowDefinition::getId, d -> d));
+
         // 获取流程定义详情
         List<Map<String, Object>> recommendations = favorites.stream().map(fav -> {
-            FlowDefinition definition = flowDefinitionService.getById(fav.getFlowDefinitionId());
+            FlowDefinition definition = definitionMap.get(fav.getFlowDefinitionId());
             if (definition != null) {
                 Map<String, Object> map = new LinkedHashMap<>();
                 map.put("flowDefinitionId", definition.getId());

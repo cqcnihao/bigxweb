@@ -50,11 +50,23 @@ export function deleteDictData(id) {
 }
 
 export function pageDictType(current, size, keyword) {
-  return request.get('/auth/dict/type/page', { params: { current, size, keyword } })
+  // 后端接收 current/size
+  return request.get('/auth/dict/type/page', {
+    params: { current: current ?? 1, size: size ?? 10, keyword: keyword || undefined }
+  })
 }
 
 export function pageDictData(dictCode, current, size, keyword, status) {
-  return request.get('/auth/dict/data/page', { params: { dictCode, current, size, keyword, status } })
+  // 后端接收 current/size
+  return request.get('/auth/dict/data/page', {
+    params: {
+      dictCode,
+      current: current ?? 1,
+      size: size ?? 10,
+      keyword: keyword || undefined,
+      status: status ?? undefined
+    }
+  })
 }
 export function getDictTranslations(id) {
   return request.get(`/auth/dict/data/${id}/translations`)

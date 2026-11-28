@@ -64,7 +64,7 @@ public class FlowCandidateGroupServiceImpl extends AbstractRepository<FlowCandid
     private FlowCandidateGroupMemberService memberService;
 
     @Override
-    public IPage<FlowCandidateGroup> pageGroups(int pageNum, int pageSize, String keyword) {
+    public IPage<FlowCandidateGroup> pageGroups(int current, int size, String keyword) {
         LambdaQueryWrapper<FlowCandidateGroup> wrapper = new LambdaQueryWrapper<>();
         
         if (keyword != null && !keyword.isEmpty()) {
@@ -75,7 +75,7 @@ public class FlowCandidateGroupServiceImpl extends AbstractRepository<FlowCandid
         
         wrapper.orderByDesc(FlowCandidateGroup::getCreateTime);
         
-        return page(new Page<>(pageNum, pageSize), wrapper);
+        return page(new Page<>(current, size), wrapper);
     }
 
     @Override

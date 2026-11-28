@@ -71,8 +71,8 @@ public class FlowSlaConfigServiceImpl
     private FlowNotificationService flowNotificationService;
 
     @Override
-    public IPage<FlowSlaConfig> pageConfigs(int pageNum, int pageSize, Long flowDefinitionId, Integer enabled) {
-        pageSize = Math.min(pageSize, MAX_PAGE_SIZE);
+    public IPage<FlowSlaConfig> pageConfigs(int current, int size, Long flowDefinitionId, Integer enabled) {
+        size = Math.min(size, MAX_PAGE_SIZE);
         LambdaQueryWrapper<FlowSlaConfig> wrapper = new LambdaQueryWrapper<>();
         if (flowDefinitionId != null) {
             wrapper.eq(FlowSlaConfig::getFlowDefinitionId, flowDefinitionId);
@@ -81,7 +81,7 @@ public class FlowSlaConfigServiceImpl
             wrapper.eq(FlowSlaConfig::getEnabled, enabled);
         }
         wrapper.orderByAsc(FlowSlaConfig::getFlowDefinitionId, FlowSlaConfig::getTaskKey);
-        return page(new Page<>(pageNum, pageSize), wrapper);
+        return page(new Page<>(current, size), wrapper);
     }
 
     @Override

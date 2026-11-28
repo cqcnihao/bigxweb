@@ -46,11 +46,11 @@ public class FlowWebhookController extends BaseController {
     @Operation(summary = "分页查询Webhook列表")
     @SaCheckPermission("flow:webhook:list")
     public Result<IPage<FlowWebhook>> page(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int pageNum,
-            @Parameter(description = "每页数量") @RequestParam(defaultValue = "10") int pageSize,
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
+            @Parameter(description = "每页数量") @RequestParam(defaultValue = "10") int size,
             @Parameter(description = "关键词") @RequestParam(required = false) String keyword,
             @Parameter(description = "状态") @RequestParam(required = false) Integer status) {
-        IPage<FlowWebhook> page = webhookService.page(pageNum, pageSize, keyword, status);
+        IPage<FlowWebhook> page = webhookService.page(current, size, keyword, status);
         return Result.success(page);
     }
 
@@ -151,11 +151,11 @@ public class FlowWebhookController extends BaseController {
     @Operation(summary = "查询Webhook日志", description = "分页查询Webhook触发日志记录")
     @SaCheckPermission("flow:webhook:list")
     public Result<IPage<FlowWebhookLog>> pageLogs(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int pageNum,
-            @Parameter(description = "每页数量") @RequestParam(defaultValue = "10") int pageSize,
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
+            @Parameter(description = "每页数量") @RequestParam(defaultValue = "10") int size,
             @Parameter(description = "Webhook ID") @RequestParam(required = false) Long webhookId,
             @Parameter(description = "状态(success/failed)") @RequestParam(required = false) String status) {
-        Page<FlowWebhookLog> page = new Page<>(pageNum, pageSize);
+        Page<FlowWebhookLog> page = new Page<>(current, size);
         LambdaQueryWrapper<FlowWebhookLog> wrapper = new LambdaQueryWrapper<>();
         if (webhookId != null) {
             wrapper.eq(FlowWebhookLog::getWebhookId, webhookId);

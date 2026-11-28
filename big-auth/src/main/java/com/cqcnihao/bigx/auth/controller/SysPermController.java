@@ -51,8 +51,8 @@ public class SysPermController extends BaseController {
     @SaCheckPermission("auth:perm:list")
     @OperationLog(module = "权限管理", operationType = "query", description = "分页查询权限")
     public Result<IPage<PermVO>> page(
-            @RequestParam(defaultValue = "1") long current,
-            @RequestParam(defaultValue = "10") long size) {
+            @RequestParam(value = "current", defaultValue = "1") long current,
+            @RequestParam(value = "size", defaultValue = "10") long size) {
         return Result.success(permService.page(current, size));
     }
 

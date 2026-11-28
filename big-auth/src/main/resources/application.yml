@@ -1,9 +1,14 @@
 server:
   port: 8081
+  # C1 优雅停机：滚动发布时等待在途请求处理完成
+  shutdown: graceful
 
 spring:
   application:
     name: big-auth
+  lifecycle:
+    # C1 优雅停机等待超时，超时后强制关闭
+    timeout-per-shutdown-phase: 30s
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
   autoconfigure:
@@ -124,17 +129,18 @@ logging:
   file:
     path: ./logs/big-auth
   level:
-    com.cqcnihao.bigx.auth: DEBUG
+    # C3 业务包日志默认 INFO，开发可用环境变量 LOG_LEVEL_APP=DEBUG 覆盖
+    com.cqcnihao.bigx.auth: ${LOG_LEVEL_APP:INFO}
     # Mapper 交给 p6spy 统一输出 SQL，避免 Preparing/Parameters 双重打印
     com.cqcnihao.bigx.auth.mapper: INFO
     com.baomidou.mybatisplus: INFO
     p6spy: INFO
 
 # p6spy SQL 打印（big-flow 经 web-common-defaults.yml import 自动获得，此处手动对齐）
-# 生产环境可用环境变量 P6SPY_ENABLED=false 关闭
+# C2 默认关闭，避免生产全量 SQL 落日志；开发环境设置环境变量 P6SPY_ENABLED=true 打开
 decorator:
   datasource:
-    enabled: ${P6SPY_ENABLED:true}
+    enabled: ${P6SPY_ENABLED:false}
     p6spy:
       enable-logging: true
       logging: slf4j

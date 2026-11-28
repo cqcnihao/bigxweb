@@ -53,14 +53,14 @@ public class FlowNotificationMessageServiceImpl
     }
 
     @Override
-    public IPage<FlowNotification> pageByUser(String userId, int pageNum, int pageSize, String type) {
+    public IPage<FlowNotification> pageByUser(String userId, int current, int size, String type) {
         LambdaQueryWrapper<FlowNotification> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(FlowNotification::getReceiverUserId, userId);
         if (type != null && !type.isBlank()) {
             wrapper.eq(FlowNotification::getType, type);
         }
         wrapper.orderByDesc(FlowNotification::getSendTime);
-        return page(new Page<>(pageNum, pageSize), wrapper);
+        return page(new Page<>(current, size), wrapper);
     }
 
     @Override

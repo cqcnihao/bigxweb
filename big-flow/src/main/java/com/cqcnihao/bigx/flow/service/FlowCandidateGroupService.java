@@ -19,12 +19,12 @@ public interface FlowCandidateGroupService extends IRepository<FlowCandidateGrou
     /**
      * 分页查询候选组列表
      * 
-     * @param pageNum 页码
-     * @param pageSize 每页大小
+     * @param current 页码
+     * @param size 每页大小
      * @param keyword 关键词（搜索组编码或组名称）
      * @return 分页结果
      */
-    IPage<FlowCandidateGroup> pageGroups(int pageNum, int pageSize, String keyword);
+    IPage<FlowCandidateGroup> pageGroups(int current, int size, String keyword);
 
     /**
      * 创建候选组

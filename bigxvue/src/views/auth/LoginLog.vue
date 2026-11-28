@@ -52,8 +52,8 @@
     </el-table>
     <el-pagination
       class="pagination"
-      v-model:current-page="queryForm.pageNum"
-      v-model:page-size="queryForm.pageSize"
+      v-model:current-page="queryForm.current"
+      v-model:page-size="queryForm.size"
       :total="total"
       layout="total, sizes, prev, pager, next, jumper"
       @size-change="loadData"
@@ -69,7 +69,7 @@ import { getLoginLogPage } from '@/api/loginlog'
 const loading = ref(false)
 const tableData = ref([])
 const total = ref(0)
-const queryForm = ref({ pageNum: 1, pageSize: 10, username: '', loginStatus: null })
+const queryForm = ref({ current: 1, size: 10, username: '', loginStatus: null })
 
 // 对齐 sys_login_log.login_status 枚举：1-成功 0-失败 2-退出登录 3-强制退出 4-其他异常
 const STATUS_MAP = {
@@ -87,7 +87,7 @@ function statusTag(status) {
 async function loadData() {
   loading.value = true
   try {
-    const params = { current: queryForm.value.pageNum, size: queryForm.value.pageSize }
+    const params = { current: queryForm.value.current, size: queryForm.value.size }
     if (queryForm.value.username) params.username = queryForm.value.username
     if (queryForm.value.loginStatus !== null && queryForm.value.loginStatus !== '') {
       params.loginStatus = queryForm.value.loginStatus
@@ -100,12 +100,12 @@ async function loadData() {
 }
 
 function handleSearch() {
-  queryForm.value.pageNum = 1
+  queryForm.value.current = 1
   loadData()
 }
 
 function handleReset() {
-  queryForm.value = { pageNum: 1, pageSize: 10, username: '', loginStatus: null }
+  queryForm.value = { current: 1, size: 10, username: '', loginStatus: null }
   loadData()
 }
 

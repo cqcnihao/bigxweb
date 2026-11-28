@@ -12,6 +12,7 @@ import com.cqcnihao.bigx.flow.entity.FlowInstance;
 import com.cqcnihao.bigx.flow.entity.FlowTask;
 import com.cqcnihao.bigx.flow.mapper.FlowInstanceMapper;
 import com.cqcnihao.bigx.flow.service.FlowApprovalService;
+import com.cqcnihao.bigx.flow.service.FlowDefinitionService;
 import com.cqcnihao.bigx.flow.service.FlowInstanceService;
 import com.cqcnihao.bigx.flow.service.FlowNotificationService;
 import com.cqcnihao.bigx.flow.service.FlowTaskService;
@@ -91,7 +92,7 @@ public class FlowInstanceServiceImpl extends AbstractRepository<FlowInstanceMapp
     private TaskService flowableTaskService;
 
     @Autowired
-    private FlowDefinitionServiceImpl flowDefinitionService;
+    private FlowDefinitionService flowDefinitionService;
 
     @Autowired
     @Lazy
@@ -158,7 +159,8 @@ public class FlowInstanceServiceImpl extends AbstractRepository<FlowInstanceMapp
 
         } catch (Exception e) {
             log.error("启动流程实例失败: flowDefinitionId={}", request.getFlowDefinitionId(), e);
-            throw new BusinessException("500", "启动流程实例失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "启动流程实例失败，请稍后重试");
         }
     }
 
@@ -172,10 +174,10 @@ public class FlowInstanceServiceImpl extends AbstractRepository<FlowInstanceMapp
     private static final int MAX_PAGE_SIZE = 200;
 
     @Override
-    public IPage<FlowInstance> pageInstances(int pageNum, int pageSize, Long flowDefinitionId, Integer status, Long startUserId) {
-        pageSize = Math.min(pageSize, MAX_PAGE_SIZE);
+    public IPage<FlowInstance> pageInstances(int current, int size, Long flowDefinitionId, Integer status, Long startUserId) {
+        size = Math.min(size, MAX_PAGE_SIZE);
         LambdaQueryWrapper<FlowInstance> wrapper = buildInstanceQueryWrapper(flowDefinitionId, status, startUserId);
-        return page(new Page<>(pageNum, pageSize), wrapper);
+        return page(new Page<>(current, size), wrapper);
     }
 
     /**
@@ -202,9 +204,9 @@ public class FlowInstanceServiceImpl extends AbstractRepository<FlowInstanceMapp
     }
 
     @Override
-    public IPage<FlowInstance> pageInstances(int pageNum, int pageSize, Long flowDefinitionId, Integer status,
+    public IPage<FlowInstance> pageInstances(int current, int size, Long flowDefinitionId, Integer status,
                                               Long startUserId, LocalDateTime startTimeFrom, LocalDateTime startTimeTo) {
-        pageSize = Math.min(pageSize, MAX_PAGE_SIZE);
+        size = Math.min(size, MAX_PAGE_SIZE);
         LambdaQueryWrapper<FlowInstance> wrapper = buildInstanceQueryWrapper(flowDefinitionId, status, startUserId);
         if (startTimeFrom != null) {
             wrapper.ge(FlowInstance::getStartTime, startTimeFrom);
@@ -212,12 +214,12 @@ public class FlowInstanceServiceImpl extends AbstractRepository<FlowInstanceMapp
         if (startTimeTo != null) {
             wrapper.le(FlowInstance::getStartTime, startTimeTo);
         }
-        return page(new Page<>(pageNum, pageSize), wrapper);
+        return page(new Page<>(current, size), wrapper);
     }
 
     @Override
-    public IPage<FlowInstance> searchInstances(int pageNum, int pageSize, String keyword, Integer status) {
-        pageSize = Math.min(pageSize, MAX_PAGE_SIZE);
+    public IPage<FlowInstance> searchInstances(int current, int size, String keyword, Integer status) {
+        size = Math.min(size, MAX_PAGE_SIZE);
         LambdaQueryWrapper<FlowInstance> wrapper = new LambdaQueryWrapper<>();
         if (keyword != null && !keyword.isBlank()) {
             wrapper.and(w -> w.like(FlowInstance::getTitle, keyword)
@@ -229,7 +231,7 @@ public class FlowInstanceServiceImpl extends AbstractRepository<FlowInstanceMapp
             wrapper.eq(FlowInstance::getStatus, status);
         }
         wrapper.orderByDesc(FlowInstance::getCreateTime);
-        return page(new Page<>(pageNum, pageSize), wrapper);
+        return page(new Page<>(current, size), wrapper);
     }
 
     @Override
@@ -270,7 +272,8 @@ public class FlowInstanceServiceImpl extends AbstractRepository<FlowInstanceMapp
             log.info("终止流程实例成功: id={}", id);
         } catch (Exception e) {
             log.error("终止流程实例失败: id={}", id, e);
-            throw new BusinessException("500", "终止流程实例失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "终止流程实例失败，请稍后重试");
         }
     }
 
@@ -292,7 +295,8 @@ public class FlowInstanceServiceImpl extends AbstractRepository<FlowInstanceMapp
             log.info("挂起流程实例成功: id={}", id);
         } catch (Exception e) {
             log.error("挂起流程实例失败: id={}", id, e);
-            throw new BusinessException("500", "挂起流程实例失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "挂起流程实例失败，请稍后重试");
         }
     }
 
@@ -314,7 +318,8 @@ public class FlowInstanceServiceImpl extends AbstractRepository<FlowInstanceMapp
             log.info("恢复流程实例成功: id={}", id);
         } catch (Exception e) {
             log.error("恢复流程实例失败: id={}", id, e);
-            throw new BusinessException("500", "恢复流程实例失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "恢复流程实例失败，请稍后重试");
         }
     }
 
@@ -429,7 +434,8 @@ public class FlowInstanceServiceImpl extends AbstractRepository<FlowInstanceMapp
             throw e;
         } catch (Exception e) {
             log.error("获取流程图失败: instanceId={}", instanceId, e);
-            throw new BusinessException("500", "获取流程图失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "获取流程图失败，请稍后重试");
         }
     }
 
@@ -567,7 +573,8 @@ public class FlowInstanceServiceImpl extends AbstractRepository<FlowInstanceMapp
             log.info("撤回流程实例成功: instanceId={}", instanceId);
         } catch (Exception e) {
             log.error("撤回流程实例失败: instanceId={}", instanceId, e);
-            throw new BusinessException("500", "撤回流程实例失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "撤回流程实例失败，请稍后重试");
         }
     }
 }

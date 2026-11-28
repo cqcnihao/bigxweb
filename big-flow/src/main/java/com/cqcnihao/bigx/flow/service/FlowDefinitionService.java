@@ -27,14 +27,14 @@ public interface FlowDefinitionService extends IRepository<FlowDefinition> {
     /**
      * 分页查询流程定义列表
      * 
-     * @param pageNum 页码（从1开始）
-     * @param pageSize 每页大小
+     * @param current 页码（从1开始）
+     * @param size 每页大小
      * @param flowName 流程名称（模糊）
      * @param category 流程分类
      * @param status 状态
      * @return 分页结果
      */
-    IPage<FlowDefinition> page(int pageNum, int pageSize, String flowName, String category, Integer status);
+    IPage<FlowDefinition> page(int current, int size, String flowName, String category, Integer status);
 
     /**
      * 创建流程定义

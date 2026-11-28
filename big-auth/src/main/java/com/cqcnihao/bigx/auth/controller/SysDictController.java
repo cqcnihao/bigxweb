@@ -84,10 +84,10 @@ public class SysDictController extends BaseController {
     @Operation(summary = "字典类型分页查询", description = "keyword 模糊匹配 dictCode/dictName")
     @GetMapping("/type/page")
     public Result<IPage<SysDictType>> pageType(
-            @RequestParam(value = "pageNum", defaultValue = "1") long pageNum,
-            @RequestParam(value = "pageSize", defaultValue = "10") long pageSize,
+            @RequestParam(value = "current", defaultValue = "1") long current,
+            @RequestParam(value = "size", defaultValue = "10") long size,
             @RequestParam(required = false) String keyword) {
-        return Result.success(dictService.pageType(pageNum, pageSize, keyword));
+        return Result.success(dictService.pageType(current, size, keyword));
     }
 
     @SaCheckPermission("auth:dict:list")
@@ -95,11 +95,11 @@ public class SysDictController extends BaseController {
     @GetMapping("/data/page")
     public Result<IPage<SysDictData>> pageData(
             @RequestParam String dictCode,
-            @RequestParam(value = "pageNum", defaultValue = "1") long pageNum,
-            @RequestParam(value = "pageSize", defaultValue = "10") long pageSize,
+            @RequestParam(value = "current", defaultValue = "1") long current,
+            @RequestParam(value = "size", defaultValue = "10") long size,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Integer status) {
-        return Result.success(dictService.pageData(pageNum, pageSize, dictCode, keyword, status));
+        return Result.success(dictService.pageData(current, size, dictCode, keyword, status));
     }
 
     // ==================== 字典类型 CRUD ====================

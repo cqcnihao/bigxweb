@@ -32,8 +32,8 @@ public class BizInvoiceController extends BaseController {
     @GetMapping("/page")
     @SaCheckPermission("business:invoice:view")
     public Result<IPage<BizInvoice>> page(
-            @RequestParam(defaultValue = "1") long current,
-            @RequestParam(defaultValue = "10") long size,
+            @RequestParam(value = "current", defaultValue = "1") long current,
+            @RequestParam(value = "size", defaultValue = "10") long size,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Integer status) {
         return Result.success(invoiceService.page(current, size, keyword, status));

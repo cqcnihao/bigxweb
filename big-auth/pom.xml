@@ -104,9 +104,12 @@
             <optional>true</optional>
         </dependency>
 
+        <!-- Freemarker：build-time 模板引擎依赖（版本原先由根 pom dependencyManagement 提供，
+             根 pom 清理后版本下沉到本模块显式声明） -->
         <dependency>
             <groupId>org.freemarker</groupId>
             <artifactId>freemarker</artifactId>
+            <version>${freemarker.version}</version>
         </dependency>
 
         <dependency>

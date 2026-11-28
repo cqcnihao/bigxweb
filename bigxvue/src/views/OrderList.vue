@@ -66,8 +66,8 @@
     </el-table>
     <el-pagination
       class="pagination"
-      v-model:current-page="queryForm.pageNum"
-      v-model:page-size="queryForm.pageSize"
+      v-model:current-page="queryForm.current"
+      v-model:page-size="queryForm.size"
       :total="total"
       :page-sizes="[10, 20, 50, 100]"
       layout="total, sizes, prev, pager, next, jumper"
@@ -103,7 +103,6 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh, Edit, Delete, Check } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { getOrderPage, createOrder, updateOrder, deleteOrder, confirmOrder, cancelOrder } from '@/api/order'
@@ -114,8 +113,8 @@ const tableData = ref([])
 const total = ref(0)
 
 const queryForm = ref({
-  pageNum: 1,
-  pageSize: 10,
+  current: 1,
+  size: 10,
   name: '',
   status: null
 })
@@ -136,8 +135,8 @@ async function loadData() {
   loading.value = true
   try {
     const mapped = {
-      current: queryForm.value.pageNum,
-      size: queryForm.value.pageSize,
+      current: queryForm.value.current,
+      size: queryForm.value.size,
       keyword: queryForm.value.name || undefined,
       status: queryForm.value.status
     }
@@ -153,7 +152,7 @@ async function loadData() {
 }
 
 function resetQuery() {
-  queryForm.value = { pageNum: 1, pageSize: 10, name: '', status: null }
+  queryForm.value = { current: 1, size: 10, name: '', status: null }
   loadData()
 }
 

@@ -6,22 +6,32 @@ minio:
   endpoint: http://localhost:9000
 server:
   port: 8097
+  # C1 优雅停机：滚动发布时等待在途请求处理完成
+  shutdown: graceful
 
 spring:
   aop:
     proxy-target-class: true
   application:
     name: big-flow
+  lifecycle:
+    # C1 优雅停机等待超时，超时后强制关闭
+    timeout-per-shutdown-phase: 30s
   autoconfigure:
     exclude:
       - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+      # 排除 Flowable REST API 自动配置：其注册的 javax.servlet 版 REST Servlet
+      # （Flowable Event Registry Rest API 等）在 Tomcat 11(jakarta) 下无法初始化，
+      # 且 actuator /mappings 端点被 JMX 调用时会强制初始化它导致报错；
+      # big-flow 的流程 REST 接口由本模块 Controller 自行实现，不依赖 Flowable REST
+      - org.flowable.spring.boot.RestApiAutoConfiguration
     import:
       - classpath:mybatis-plus-defaults.yml
       - classpath:druid-defaults.yml
       - classpath:redis-defaults.yml
       - classpath:knife4j-defaults.yml
       - classpath:web-common-defaults.yml
-  
+
   # Druid 数据库配置 # Flowable 数据库配置
   datasource:
     dynamic:
@@ -64,16 +74,19 @@ spring:
           wall:
             enabled: true
             config:
-              multi-statement-allow: true
-  # Flowable 閰嶇疆
+              # S10 多语句放大会放宽 SQL 防火墙（堆叠注入风险），默认关闭；如确有多语句需求需单独评估
+              multi-statement-allow: false
+  # Flowable 配置
   flowable:
+    # C6 数据库表结构更新策略：生产应使用校验模式（false），避免启动时自动改表结构；
+    # 仅本地开发/首次部署可临时设置环境变量 FLOWABLE_SCHEMA_UPDATE=true 开启自动更新
     process:
-      database-schema-update: true
-    database-schema-update: true
+      database-schema-update: ${FLOWABLE_SCHEMA_UPDATE:false}
+    database-schema-update: ${FLOWABLE_SCHEMA_UPDATE:false}
     async-executor-activate: true
     history-level: full
     use-lock-for-database-schema-update: false
-    # 鍏抽棴涓嶉渶瑕佺殑寮曟搸
+    # 关闭不需要的引擎
     cmmn:
       enabled: false
     dmn:
@@ -88,35 +101,37 @@ spring:
       enabled: false
     idm:
       enabled: false
-  # 瀹氭椂浠诲姟璋冨害閰嶇疆
+  # 定时任务调度配置
   task:
     scheduling:
       pool:
         size: 2
-  # 閭欢閰嶇疆锛堣鏇挎崲涓哄疄闄?SMTP 鏈嶅姟鍣級
+  # C8 邮件配置：host/port/username/password 全部走环境变量占位，默认留空，
+  # 不再内置个人邮箱与密码；生产部署必须注入 SMTP_HOST / SMTP_USERNAME / SMTP_PASSWORD
   mail:
-    host: ${MAIL_HOST:smtp.126.com}
-    port: ${MAIL_PORT:587}
-    username: ${MAIL_USERNAME:cqcnihao@126.com}
-    password: ${MAIL_PASSWORD:changeme}
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
     properties:
       mail:
         smtp:
           auth: true
           starttls:
             enable: true
-  # 缂撳瓨閰嶇疆锛堜娇鐢?Redis锛?
+  # 缓存配置（使用 Redis）
   cache:
     type: redis
     redis:
-      time-to-live: 3600000  # 榛樿 1 灏忔椂
+      time-to-live: 3600000  # 默认 1 小时
       key-prefix: 'flow:cache:'
 
-# Sa-Token 閰嶇疆
+# Sa-Token 配置
 sa-token:
   token-name: Authorization
   timeout: 2592000
-  active-timeout: -1
+  # C4 活跃超时与其他模块（web-common-defaults / big-auth / big-business）对齐：2 小时无操作过期
+  active-timeout: 7200
   is-concurrent: true
   is-share: false
   token-style: uuid
@@ -176,72 +191,84 @@ big:
     sm3:
       mac-key: ${SM3_MAC_KEY:}
 
-# MyBatis-Plus 閰嶇疆
+# MyBatis-Plus 配置
 mybatis-plus:
   mapper-locations: classpath*:mapper/**/*.xml
 
-# Actuator 鐩戞帶绔偣
+# Actuator 监控端点：仅暴露 health/info，收窄暴露面避免 beans/metrics 等内部信息泄露（C7）
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,beans
+        include: health,info
   endpoint:
     health:
-      show-details: always
+      # 认证后才展示健康详情（生产也可进一步收紧为 never）
+      show-details: when-authorized
   health:
     mail:
-      enabled: false  # 寮€鍙戠幆澧冩棤SMTP锛岀鐢ㄩ偖浠跺仴搴锋鏌?
+      enabled: false  # 开发环境无 SMTP，禁用邮件健康检查
 
-# 鏃ュ織閰嶇疆
+# 日志配置
 logging:
   level:
-    com.cqcnihao: DEBUG
+    # C3 业务包日志默认 INFO，开发可用环境变量 LOG_LEVEL_APP=DEBUG 覆盖
+    com.cqcnihao: ${LOG_LEVEL_APP:INFO}
     # Mapper 交给 p6spy 统一输出 SQL，避免 Preparing/Parameters 双重打印
     com.cqcnihao.bigx.flow.mapper: INFO
     org.flowable: INFO
     cn.dev33.sa-token: DEBUG
     p6spy: INFO
 
-# 娴佺▼涓績鑷畾涔夐厤缃?
+# Q6 p6spy 基础配置（enabled/logging/log-format 等）统一收敛在 web-common-defaults.yml，
+# 本文件经 spring.config.import 引入后自动生效；此处仅保留 big-flow 专属过滤：
+# 屏蔽 Flowable 引擎内部高频轮询 SQL（异步任务/定时任务获取、过期任务重置、引擎属性表）
+# pattern 是"仅记录匹配项"的正向过滤，故用否定前瞻实现排除；ACT_/FLW_ 的业务查询（任务列表等）不受影响
+decorator:
+  datasource:
+    p6spy:
+      log-filter:
+        pattern: "^(?!.*(QRTZ_|ACT_RU_JOB |ACT_RU_TIMER_JOB|ACT_RU_EXTERNAL_JOB|ACT_GE_PROPERTY)).*"
+
+# 流程中心自定义配置
 flow:
-  # 瀹℃壒浜洪厤缃?
+  # 审批人配置
   approval:
-    # 榛樿瀹℃壒瓒呮椂鏃堕棿锛堝皬鏃讹級
+    # 默认审批超时时间（小时）
     timeout-hours: 24
-    # 鏄惁鍚敤瀹℃壒鎻愰啋
+    # 是否启用审批提醒
     reminder-enabled: true
-  # 娴佺▼閫氱煡閰嶇疆
+  # 流程通知配置
   notification:
-    # 閫氱煡鏂瑰紡锛歟mail, sms, wechat, dingtalk
+    # 通知方式：email, sms, wechat, dingtalk
     channels: email,wechat
-    # 閭欢閫氱煡閰嶇疆
+    # 邮件通知配置：发件人默认跟随 SMTP_USERNAME，不再内置个人邮箱
     email:
       enabled: true
-      from: ${MAIL_FROM:cqcnihao@126.com}
-    # 鐭俊閫氱煡閰嶇疆
+      from: ${MAIL_FROM:${SMTP_USERNAME:}}
+    # 短信通知配置
     sms:
       enabled: false
       api-url: ${SMS_API_URL:https://dysmsapi.aliyuncs.com}
       api-key: ${SMS_API_KEY:}
-      sign-name: ${SMS_SIGN_NAME:娴佺▼涓績}
+      sign-name: ${SMS_SIGN_NAME:流程中心}
       template-code: ${SMS_TEMPLATE_CODE:}
-    # 浼佷笟寰俊閫氱煡閰嶇疆
+    # 企业微信通知配置
     wechat:
       enabled: false
       corp-id: ${WECHAT_CORP_ID:}
       corp-secret: ${WECHAT_CORP_SECRET:}
       agent-id: ${WECHAT_AGENT_ID:}
-    # 閽夐拤閫氱煡閰嶇疆
+    # 钉钉通知配置
     dingtalk:
       enabled: false
       app-key: ${DINGTALK_APP_KEY:}
       app-secret: ${DINGTALK_APP_SECRET:}
       agent-id: ${DINGTALK_AGENT_ID:}
-  # 鏂囦欢瀛樺偍閰嶇疆
+  # 文件存储配置
   storage:
     bpmn-path: ${FLOW_BPMN_PATH:./data/flow/bpmn}
     attachment-path: ${FLOW_ATTACHMENT_PATH:./data/flow/attachments}
-  # 鎿嶄綔鏃ュ織閰嶇疆
+  # 操作日志配置
   operation-log:
     retain-days: 90

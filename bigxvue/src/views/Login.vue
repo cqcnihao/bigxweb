@@ -40,7 +40,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { ElMessage } from 'element-plus'
 import { User, Lock, Key } from '@element-plus/icons-vue'
 import { getCaptcha } from '@/api/auth'
 import SlideCaptcha from '@/components/SlideCaptcha.vue'

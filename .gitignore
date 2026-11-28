@@ -32,17 +32,17 @@ node_modules/
 dist/
 *.tsbuildinfo
 
-# 本地调试/临时脚本与产物（不入库）
+# 本地调试/临时脚本与产物（不入库，模式匹配替代逐文件枚举）
 .file_inventory.txt
 _inventory.txt
 test_envelope.json
 login_body.json
 GenLic.java
-test-login.js
-test_crypto.mjs
-test_encrypt.cjs
-test_encrypt.mjs
-test_sm4.mjs
-vite_test.js
+test_*.m?js
+test-*.m?js
+test-*.js
+*_test.js
 seed.cjs
 gen_env.mjs
+# 调试脚本归档目录（scripts/debug-archive 下的历史调试脚本整体忽略）
+scripts/debug-archive/

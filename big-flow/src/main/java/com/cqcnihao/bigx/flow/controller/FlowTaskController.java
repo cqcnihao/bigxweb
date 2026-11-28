@@ -63,18 +63,18 @@ public class FlowTaskController extends BaseController {
     public Result<IPage<FlowTask>> pageTasks(
             @Parameter(description = "任务类型：pending-待办 claimable-可认领 completed-已办")
                 @RequestParam(defaultValue = "pending") String type,
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int pageNum,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int pageSize) {
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
+            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int size) {
         String userId = String.valueOf(StpUtil.getLoginIdAsString());
-        log.info("统一分页查询任务: type={}, pageNum={}, pageSize={}, userId={}", type, pageNum, pageSize, userId);
+        log.info("统一分页查询任务: type={}, current={}, size={}, userId={}", type, current, size, userId);
         switch (type) {
             case "claimable":
-                return Result.success(flowTaskService.pageClaimableTasks(pageNum, pageSize, userId));
+                return Result.success(flowTaskService.pageClaimableTasks(current, size, userId));
             case "completed":
-                return Result.success(flowTaskService.pageCompletedTasks(pageNum, pageSize, userId));
+                return Result.success(flowTaskService.pageCompletedTasks(current, size, userId));
             case "pending":
             default:
-                return Result.success(flowTaskService.pagePendingTasks(pageNum, pageSize, userId));
+                return Result.success(flowTaskService.pagePendingTasks(current, size, userId));
         }
     }
 
@@ -99,12 +99,12 @@ public class FlowTaskController extends BaseController {
     @Operation(summary = "分页查询待办任务", description = "支持分页的待办任务列表查询")
     @SaCheckPermission("flow:task:pending")
     public Result<IPage<FlowTask>> pagePendingTasks(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int pageNum,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int pageSize,
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
+            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int size,
             @Parameter(description = "办理人") @RequestParam String assignee) {
-        log.info("分页查询待办任务: pageNum={}, pageSize={}, assignee={}", pageNum, pageSize, assignee);
+        log.info("分页查询待办任务: current={}, size={}, assignee={}", current, size, assignee);
         assertUserIdMatch(assignee);
-        IPage<FlowTask> page = flowTaskService.pagePendingTasks(pageNum, pageSize, assignee);
+        IPage<FlowTask> page = flowTaskService.pagePendingTasks(current, size, assignee);
         return Result.success(page);
     }
 
@@ -129,12 +129,12 @@ public class FlowTaskController extends BaseController {
     @Operation(summary = "分页查询已办任务", description = "支持分页的已办任务列表查询")
     @SaCheckPermission("flow:task:completed")
     public Result<IPage<FlowTask>> pageCompletedTasks(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int pageNum,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int pageSize,
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
+            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int size,
             @Parameter(description = "办理人") @RequestParam String assignee) {
-        log.info("分页查询已办任务: pageNum={}, pageSize={}, assignee={}", pageNum, pageSize, assignee);
+        log.info("分页查询已办任务: current={}, size={}, assignee={}", current, size, assignee);
         assertUserIdMatch(assignee);
-        IPage<FlowTask> page = flowTaskService.pageCompletedTasks(pageNum, pageSize, assignee);
+        IPage<FlowTask> page = flowTaskService.pageCompletedTasks(current, size, assignee);
         return Result.success(page);
     }
 

@@ -20,6 +20,17 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
+    <dependencyManagement>
+        <dependencies>
+            <!-- Flowable 组件统一 8.0.0：引擎全家桶由 starter-process 传递，无需额外锁。
+                 注：Flowable 7/8 已移除开源 UI 应用（modeler/task/admin/idm），
+                 Maven Central 上 flowable-ui-* 终版为 6.8.1，不存在 8.0.0，勿再引入。
+                 如需可视化建模，使用前端自研 BpmnDiagram 组件或独立部署。 -->
+            <dependency><groupId>org.flowable</groupId><artifactId>flowable-engine</artifactId><version>8.0.0</version></dependency>
+            <dependency><groupId>org.flowable</groupId><artifactId>flowable-rest</artifactId><version>8.0.0</version></dependency>
+        </dependencies>
+    </dependencyManagement>
+
     <dependencies>
         <!-- 项目内部 -->
         <dependency>

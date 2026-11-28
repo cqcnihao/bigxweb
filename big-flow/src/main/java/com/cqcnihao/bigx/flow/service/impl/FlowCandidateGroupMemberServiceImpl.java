@@ -2,13 +2,18 @@ package com.cqcnihao.bigx.flow.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.repository.AbstractRepository;
+import com.cqcnihao.bigx.flow.entity.FlowCandidateGroup;
 import com.cqcnihao.bigx.flow.entity.FlowCandidateGroupMember;
+import com.cqcnihao.bigx.flow.mapper.FlowCandidateGroupMapper;
 import com.cqcnihao.bigx.flow.mapper.FlowCandidateGroupMemberMapper;
 import com.cqcnihao.bigx.flow.service.FlowCandidateGroupMemberService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 流程候选组成员服务实现
@@ -20,6 +25,9 @@ import java.util.List;
 public class FlowCandidateGroupMemberServiceImpl extends AbstractRepository<FlowCandidateGroupMemberMapper, FlowCandidateGroupMember>
         implements FlowCandidateGroupMemberService {
     private final FlowCandidateGroupMemberMapper baseMapper;
+
+    @Autowired
+    private FlowCandidateGroupMapper candidateGroupMapper;
 
     public FlowCandidateGroupMemberServiceImpl(FlowCandidateGroupMemberMapper baseMapper) {
         this.baseMapper = baseMapper;
@@ -79,5 +87,29 @@ public class FlowCandidateGroupMemberServiceImpl extends AbstractRepository<Flow
                 .in(FlowCandidateGroupMember::getUserId, userIds);
         remove(wrapper);
         log.info("删除组指定成员成功: groupId={}, count={}", groupId, userIds.size());
+    }
+
+    @Override
+    public List<String> listGroupCodesByUserId(String userId) {
+        LambdaQueryWrapper<FlowCandidateGroupMember> memberWrapper = new LambdaQueryWrapper<>();
+        memberWrapper.eq(FlowCandidateGroupMember::getUserId, userId)
+                .eq(FlowCandidateGroupMember::getStatus, 1);
+        List<FlowCandidateGroupMember> members = list(memberWrapper);
+        if (members.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<Long> groupIds = members.stream()
+                .map(FlowCandidateGroupMember::getGroupId)
+                .collect(Collectors.toList());
+
+        LambdaQueryWrapper<FlowCandidateGroup> groupWrapper = new LambdaQueryWrapper<>();
+        groupWrapper.in(FlowCandidateGroup::getId, groupIds)
+                .eq(FlowCandidateGroup::getStatus, 1);
+        List<FlowCandidateGroup> groups = candidateGroupMapper.selectList(groupWrapper);
+
+        return groups.stream()
+                .map(FlowCandidateGroup::getGroupCode)
+                .collect(Collectors.toList());
     }
 }

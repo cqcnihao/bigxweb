@@ -38,8 +38,8 @@ public class BizProductController extends BaseController {
     @SaCheckPermission("business:product:view")
     @OperationLog(module = "分页查询商品", operationType = "query", description = "分页查询商品（status: 0=新增待确认，1=已生效，2=修改待确认）)")
     public Result<IPage<BizProduct>> page(
-            @RequestParam(defaultValue = "1") long current,
-            @RequestParam(defaultValue = "10") long size,
+            @RequestParam(value = "current", defaultValue = "1") long current,
+            @RequestParam(value = "size", defaultValue = "10") long size,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Integer status) {
         return Result.success(productService.page(current, size, keyword, status));

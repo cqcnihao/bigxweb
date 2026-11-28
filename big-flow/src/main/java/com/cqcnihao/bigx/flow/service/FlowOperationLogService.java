@@ -14,14 +14,14 @@ public interface FlowOperationLogService extends IRepository<FlowOperationLog> {
     /**
      * 分页查询操作日志
      *
-     * @param pageNum    页码
-     * @param pageSize   每页大小
+     * @param current    页码
+     * @param size   每页大小
      * @param module     模块（可选）
      * @param type       操作类型（可选）
      * @param status     状态（可选）
      * @return 分页结果
      */
-    IPage<FlowOperationLog> pageLogs(int pageNum, int pageSize, String module, String type, String status);
+    IPage<FlowOperationLog> pageLogs(int current, int size, String module, String type, String status);
 
     /**
      * 清理指定天数之前的操作日志

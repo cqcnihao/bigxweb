@@ -13,13 +13,19 @@ import org.flowable.engine.RepositoryService;
 import org.flowable.engine.repository.Deployment;
 import org.flowable.engine.repository.ProcessDefinition;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 
+import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.parsers.ParserConfigurationException;
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -81,10 +87,10 @@ public class FlowDefinitionServiceImpl extends AbstractRepository<FlowDefinition
     private static final int MAX_PAGE_SIZE = 200;
 
     @Override
-    public IPage<FlowDefinition> page(int pageNum, int pageSize, String flowName, String category, Integer status) {
-        pageSize = Math.min(pageSize, MAX_PAGE_SIZE);
+    public IPage<FlowDefinition> page(int current, int size, String flowName, String category, Integer status) {
+        size = Math.min(size, MAX_PAGE_SIZE);
         LambdaQueryWrapper<FlowDefinition> wrapper = buildQueryWrapper(flowName, category, status);
-        return page(new Page<>(pageNum, pageSize), wrapper);
+        return page(new Page<>(current, size), wrapper);
     }
 
     /**
@@ -134,8 +140,13 @@ public class FlowDefinitionServiceImpl extends AbstractRepository<FlowDefinition
         definition.setStatus(0);
         definition.setVersion(1);
         definition.setDeleted(0);
-        
-        save(definition);
+
+        try {
+            save(definition);
+        } catch (DuplicateKeyException e) {
+            // 兜底软删除占用唯一索引的场景（count 校验带 deleted=0 过滤拦不住）
+            throw new BusinessException("409", "流程编码已被占用（存在已删除的同编码定义，需清理后重试或更换编码）: " + definition.getFlowCode());
+        }
         
         log.info("创建流程定义成功: id={}, flowCode={}", definition.getId(), definition.getFlowCode());
         return definition;
@@ -256,7 +267,8 @@ public class FlowDefinitionServiceImpl extends AbstractRepository<FlowDefinition
             
         } catch (Exception e) {
             log.error("发布流程定义失败: id={}", id, e);
-            throw new BusinessException("500", "发布流程定义失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "发布流程定义失败，请稍后重试");
         }
     }
 
@@ -285,7 +297,8 @@ public class FlowDefinitionServiceImpl extends AbstractRepository<FlowDefinition
             
         } catch (Exception e) {
             log.error("停用流程定义失败: id={}", id, e);
-            throw new BusinessException("500", "停用流程定义失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "停用流程定义失败，请稍后重试");
         }
     }
 
@@ -314,7 +327,8 @@ public class FlowDefinitionServiceImpl extends AbstractRepository<FlowDefinition
 
         } catch (Exception e) {
             log.error("恢复流程定义失败: id={}", id, e);
-            throw new BusinessException("500", "恢复流程定义失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "恢复流程定义失败，请稍后重试");
         }
     }
 
@@ -331,8 +345,11 @@ public class FlowDefinitionServiceImpl extends AbstractRepository<FlowDefinition
         }
 
         try {
-            // 确定保存目录：使用配置化的存储路径
-            Path processesDir = Paths.get(bpmnStoragePath);
+            // 确定保存目录：使用配置化的存储路径。
+            // 必须先转绝对路径：MultipartFile.transferTo(File) 对相对路径 File 会解析到
+            // Tomcat multipart 临时目录（work/Tomcat/.../ROOT/）下，而 Files.createDirectories
+            // 的相对路径是相对进程工作目录——两者不一致会导致 FileNotFoundException
+            Path processesDir = Paths.get(bpmnStoragePath).toAbsolutePath().normalize();
             Files.createDirectories(processesDir);
 
             // 如果同名文件已存在，添加时间戳避免覆盖
@@ -351,14 +368,92 @@ public class FlowDefinitionServiceImpl extends AbstractRepository<FlowDefinition
             // 保存文件
             file.transferTo(targetPath.toFile());
 
+            // 解析 BPMN XML 并创建 flow_definition 记录（只存文件不落库的话列表查不到）
+            String[] processInfo = parseBpmnProcessInfo(targetPath);
+            String flowCode = processInfo[0];
+            String flowName = processInfo[1];
+
+            // 流程编码唯一性校验（与 create 逻辑一致）
+            LambdaQueryWrapper<FlowDefinition> codeWrapper = new LambdaQueryWrapper<>();
+            codeWrapper.eq(FlowDefinition::getFlowCode, flowCode);
+            if (count(codeWrapper) > 0) {
+                throw new BusinessException("409", "流程编码已存在: " + flowCode);
+            }
+
+            FlowDefinition definition = new FlowDefinition();
+            definition.setFlowCode(flowCode);
+            definition.setFlowName(flowName);
+            definition.setBpmnFilePath(targetPath.toAbsolutePath().toString());
+            definition.setStatus(0); // 草稿，待发布
+            definition.setVersion(1);
+            definition.setDeleted(0);
+            try {
+                save(definition);
+            } catch (DuplicateKeyException e) {
+                // 软删除记录（deleted=1）仍占用 uk_flow_code 唯一索引，
+                // 上面的 count 校验（带 deleted=0 过滤）拦不住这种场景，这里兜底转 409
+                throw new BusinessException("409", "流程编码已被占用（存在已删除的同编码定义，需清理后重试或更换编码）: " + flowCode);
+            }
+
             // 返回文件系统绝对路径（publish 时优先从文件系统加载）
             String filePath = targetPath.toAbsolutePath().toString();
-            log.info("上传BPMN文件成功: {}", targetPath);
+            log.info("上传BPMN文件成功: {}, flowCode={}, flowName={}, definitionId={}",
+                    targetPath, flowCode, flowName, definition.getId());
             return filePath;
 
         } catch (IOException e) {
             log.error("上传BPMN文件失败", e);
-            throw new BusinessException("500", "上传文件失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "上传文件失败，请稍后重试");
+        }
+    }
+
+    /**
+     * 解析 BPMN XML，提取根级 <process> 的 id 与 name。
+     * flowCode 取 process id，flowName 取 process name（缺省用 id）。
+     */
+    private String[] parseBpmnProcessInfo(Path xmlPath) {
+        try {
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            // XXE 防护：禁用 DTD 与外部实体（部分 JDK 解析器不支持 ACCESS_EXTERNAL_* 属性，容错跳过，
+            // disallow-doctype-decl 已能阻断外部实体注入）
+            try {
+                factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            } catch (ParserConfigurationException ignored) {
+            }
+            try {
+                factory.setAttribute(javax.xml.XMLConstants.ACCESS_EXTERNAL_DTD, "");
+                factory.setAttribute(javax.xml.XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+            } catch (IllegalArgumentException ignored) {
+            }
+            factory.setNamespaceAware(true);
+            Document doc = factory.newDocumentBuilder().parse(xmlPath.toFile());
+
+            NodeList processes = doc.getElementsByTagNameNS(
+                    "http://www.omg.org/spec/BPMN/20100524/MODEL", "process");
+            if (processes.getLength() == 0) {
+                // 容错：个别生成器不带命名空间
+                processes = doc.getElementsByTagName("process");
+            }
+            if (processes.getLength() == 0) {
+                throw new BusinessException("400", "BPMN 文件中未找到 <process> 节点");
+            }
+            Element process = (Element) processes.item(0);
+            String id = process.getAttribute("id");
+            if (id == null || id.isBlank()) {
+                throw new BusinessException("400", "BPMN <process> 节点缺少 id 属性");
+            }
+            String name = process.getAttribute("name");
+            if (name == null || name.isBlank()) {
+                name = id;
+            }
+            return new String[]{id, name};
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            log.error("BPMN 文件解析失败", e);
+            throw new BusinessException("400", "BPMN 文件解析失败，请检查文件内容");
         }
     }
 
@@ -394,8 +489,12 @@ public class FlowDefinitionServiceImpl extends AbstractRepository<FlowDefinition
     @Override
     public byte[] getDeployedBpmnXml(Long definitionId) {
         FlowDefinition definition = getById(definitionId);
-        if (definition == null || definition.getProcessDefinitionId() == null) {
+        if (definition == null) {
             return null;
+        }
+        // 草稿（未发布）：引擎无部署资源，回退读取本地 BPMN 文件，保证草稿态也能查看 XML
+        if (definition.getProcessDefinitionId() == null) {
+            return readLocalBpmn(definition);
         }
 
         try {
@@ -419,5 +518,21 @@ public class FlowDefinitionServiceImpl extends AbstractRepository<FlowDefinition
             log.error("获取已部署BPMN XML失败: definitionId={}", definitionId, e);
             return null;
         }
+    }
+
+    /** 读取本地 BPMN 文件（bpmnFilePath），路径为空或文件缺失返回 null（表单创建/seed 定义无文件属正常，不告警） */
+    private byte[] readLocalBpmn(FlowDefinition definition) {
+        if (definition.getBpmnFilePath() == null || definition.getBpmnFilePath().isBlank()) {
+            return null;
+        }
+        try {
+            Path path = Paths.get(definition.getBpmnFilePath()).toAbsolutePath().normalize();
+            if (Files.exists(path)) {
+                return Files.readAllBytes(path);
+            }
+        } catch (Exception e) {
+            log.warn("读取本地BPMN文件失败: {}", definition.getBpmnFilePath(), e);
+        }
+        return null;
     }
 }

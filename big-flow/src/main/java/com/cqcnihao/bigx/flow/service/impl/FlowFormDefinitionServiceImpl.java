@@ -62,10 +62,10 @@ public class FlowFormDefinitionServiceImpl extends AbstractRepository<FlowFormDe
     }
 
     @Override
-    public IPage<FlowFormDefinition> pageForms(int pageNum, int pageSize, String formName, Integer status) {
-        pageSize = Math.min(pageSize, MAX_PAGE_SIZE);
+    public IPage<FlowFormDefinition> pageForms(int current, int size, String formName, Integer status) {
+        size = Math.min(size, MAX_PAGE_SIZE);
         LambdaQueryWrapper<FlowFormDefinition> wrapper = buildFormQueryWrapper(formName, status);
-        return page(new Page<>(pageNum, pageSize), wrapper);
+        return page(new Page<>(current, size), wrapper);
     }
 
     private LambdaQueryWrapper<FlowFormDefinition> buildFormQueryWrapper(String formName, Integer status) {

@@ -43,11 +43,11 @@ public class FlowEscalationController extends BaseController {
     @Operation(summary = "分页查询升级规则")
     @SaCheckPermission("flow:escalation:list")
     public Result<IPage<FlowEscalation>> page(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int pageNum,
-            @Parameter(description = "每页数量") @RequestParam(defaultValue = "10") int pageSize,
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
+            @Parameter(description = "每页数量") @RequestParam(defaultValue = "10") int size,
             @Parameter(description = "关键词") @RequestParam(required = false) String keyword,
             @Parameter(description = "状态") @RequestParam(required = false) Integer status) {
-        IPage<FlowEscalation> page = escalationService.page(pageNum, pageSize, keyword, status);
+        IPage<FlowEscalation> page = escalationService.page(current, size, keyword, status);
         return Result.success(page);
     }
 
@@ -134,11 +134,11 @@ public class FlowEscalationController extends BaseController {
     @Operation(summary = "查询升级日志", description = "分页查询自动升级触发日志")
     @SaCheckPermission("flow:escalation:list")
     public Result<IPage<FlowEscalationLog>> pageLogs(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int pageNum,
-            @Parameter(description = "每页数量") @RequestParam(defaultValue = "10") int pageSize,
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
+            @Parameter(description = "每页数量") @RequestParam(defaultValue = "10") int size,
             @Parameter(description = "升级规则ID") @RequestParam(required = false) Long escalationId,
             @Parameter(description = "状态(success/failed)") @RequestParam(required = false) String status) {
-        Page<FlowEscalationLog> page = new Page<>(pageNum, pageSize);
+        Page<FlowEscalationLog> page = new Page<>(current, size);
         LambdaQueryWrapper<FlowEscalationLog> wrapper = new LambdaQueryWrapper<>();
         if (escalationId != null) {
             wrapper.eq(FlowEscalationLog::getEscalationId, escalationId);

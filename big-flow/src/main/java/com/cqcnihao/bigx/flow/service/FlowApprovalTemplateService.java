@@ -16,13 +16,13 @@ public interface FlowApprovalTemplateService extends IRepository<FlowApprovalTem
     /**
      * 分页查询模板
      *
-     * @param pageNum      页码
-     * @param pageSize     每页大小
+     * @param current      页码
+     * @param size     每页大小
      * @param templateName 模板名称（模糊）
      * @param category     分类
      * @return 分页结果
      */
-    IPage<FlowApprovalTemplate> pageTemplates(int pageNum, int pageSize, String templateName, String category);
+    IPage<FlowApprovalTemplate> pageTemplates(int current, int size, String templateName, String category);
 
     /**
      * 根据分类查询模板列表

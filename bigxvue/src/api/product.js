@@ -1,12 +1,7 @@
 ﻿import request from './request'
 
 export function getProductPage(params) {
-  const mapped = {
-    current: params.pageNum ?? 1,
-    size: params.pageSize ?? 10,
-    keyword: params.name || params.keyword || undefined
-  }
-  return request.get('/api/product/page', { params: mapped })
+  return request.get('/api/product/page', { params })
 }
 
 export function getProductById(id) {

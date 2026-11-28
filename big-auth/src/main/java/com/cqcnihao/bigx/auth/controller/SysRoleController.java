@@ -44,8 +44,8 @@ public class SysRoleController extends BaseController {
     @SaCheckPermission("auth:role:list")
     @OperationLog(module = "角色管理", operationType = "query", description = "分页查询角色")
     public Result<IPage<RoleVO>> page(
-            @RequestParam(defaultValue = "1") long current,
-            @RequestParam(defaultValue = "10") long size) {
+            @RequestParam(value = "current", defaultValue = "1") long current,
+            @RequestParam(value = "size", defaultValue = "10") long size) {
         return Result.success(roleService.page(current, size));
     }
 

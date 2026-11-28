@@ -39,12 +39,12 @@ public class FlowSlaConfigController extends BaseController {
     @Operation(summary = "分页查询SLA配置", description = "分页查询SLA配置列表")
     @SaCheckPermission("flow:sla:list")
     public Result<IPage<FlowSlaConfig>> page(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int pageNum,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int pageSize,
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
+            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int size,
             @Parameter(description = "流程定义ID") @RequestParam(required = false) Long flowDefinitionId,
             @Parameter(description = "是否启用") @RequestParam(required = false) Integer enabled) {
-        log.info("分页查询SLA配置: pageNum={}, pageSize={}, flowDefinitionId={}, enabled={}", pageNum, pageSize, flowDefinitionId, enabled);
-        IPage<FlowSlaConfig> page = flowSlaConfigService.pageConfigs(pageNum, pageSize, flowDefinitionId, enabled);
+        log.info("分页查询SLA配置: current={}, size={}, flowDefinitionId={}, enabled={}", current, size, flowDefinitionId, enabled);
+        IPage<FlowSlaConfig> page = flowSlaConfigService.pageConfigs(current, size, flowDefinitionId, enabled);
         return Result.success(page);
     }
 

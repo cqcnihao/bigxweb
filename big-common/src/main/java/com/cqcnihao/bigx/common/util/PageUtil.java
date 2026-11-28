@@ -37,14 +37,14 @@ public class PageUtil {
     /**
      * 创建MyBatis-Plus分页对象
      * 
-     * @param pageNum 页码（从1开始）
-     * @param pageSize 每页大小
+     * @param current 页码（从1开始）
+     * @param size 每页大小
      * @param <T> 实体类型
      * @return 分页对象
      */
-    public static <T> Page<T> createPage(Integer pageNum, Integer pageSize) {
-        int currentPage = (pageNum == null || pageNum < 1) ? 1 : pageNum;
-        int size = (pageSize == null || pageSize < 1) ? DEFAULT_PAGE_SIZE : pageSize;
+    public static <T> Page<T> createPage(Integer current, Integer size) {
+        int currentPage = (current == null || current < 1) ? 1 : current;
+        int pageSize = (size == null || size < 1) ? DEFAULT_PAGE_SIZE : size;
         
         // 限制最大页码
         if (currentPage > MAX_PAGE_NUM) {
@@ -52,26 +52,26 @@ public class PageUtil {
         }
         
         // 限制最大页大小
-        if (size > MAX_PAGE_SIZE) {
-            size = MAX_PAGE_SIZE;
+        if (pageSize > MAX_PAGE_SIZE) {
+            pageSize = MAX_PAGE_SIZE;
         }
-        
-        return new Page<>(currentPage, size);
+
+        return new Page<>(currentPage, pageSize);
     }
     
     /**
      * 创建MyBatis-Plus分页对象（带排序）
      * 
-     * @param pageNum 页码
-     * @param pageSize 每页大小
+     * @param current 页码
+     * @param size 每页大小
      * @param orderField 排序字段
      * @param isAsc 是否升序
      * @param <T> 实体类型
      * @return 分页对象
      */
-    public static <T> Page<T> createPage(Integer pageNum, Integer pageSize, 
+    public static <T> Page<T> createPage(Integer current, Integer size, 
                                          String orderField, boolean isAsc) {
-        Page<T> page = createPage(pageNum, pageSize);
+        Page<T> page = createPage(current, size);
         
         if (StrUtil.isNotBlank(orderField)) {
             if (isAsc) {
@@ -103,8 +103,8 @@ public class PageUtil {
         PageResult<T> result = new PageResult<>();
         result.setList(records);
         result.setTotal(sourcePage.getTotal());
-        result.setPageNum((int) sourcePage.getCurrent());
-        result.setPageSize((int) sourcePage.getSize());
+        result.setCurrent((int) sourcePage.getCurrent());
+        result.setSize((int) sourcePage.getSize());
         result.setPages((int) sourcePage.getPages());
         
         return result;
@@ -121,8 +121,8 @@ public class PageUtil {
         PageResult<T> result = new PageResult<>();
         result.setList(page.getRecords());
         result.setTotal(page.getTotal());
-        result.setPageNum((int) page.getCurrent());
-        result.setPageSize((int) page.getSize());
+        result.setCurrent((int) page.getCurrent());
+        result.setSize((int) page.getSize());
         result.setPages((int) page.getPages());
         
         return result;
@@ -131,17 +131,17 @@ public class PageUtil {
     /**
      * 构建空的分页结果
      * 
-     * @param pageNum 页码
-     * @param pageSize 每页大小
+     * @param current 页码
+     * @param size 每页大小
      * @param <T> 实体类型
      * @return 空分页结果
      */
-    public static <T> PageResult<T> emptyResult(int pageNum, int pageSize) {
+    public static <T> PageResult<T> emptyResult(int current, int size) {
         PageResult<T> result = new PageResult<>();
         result.setList(Collections.emptyList());
         result.setTotal(0L);
-        result.setPageNum(pageNum);
-        result.setPageSize(pageSize);
+        result.setCurrent(current);
+        result.setSize(size);
         result.setPages(0);
         
         return result;
@@ -150,23 +150,23 @@ public class PageUtil {
     /**
      * 计算偏移量
      * 
-     * @param pageNum 页码（从1开始）
-     * @param pageSize 每页大小
+     * @param current 页码（从1开始）
+     * @param size 每页大小
      * @return 偏移量
      */
-    public static int calculateOffset(int pageNum, int pageSize) {
-        return (pageNum - 1) * pageSize;
+    public static int calculateOffset(int current, int size) {
+        return (current - 1) * size;
     }
     
     /**
      * 验证分页参数
      * 
-     * @param pageNum 页码
-     * @param pageSize 每页大小
+     * @param current 页码
+     * @param size 每页大小
      * @return 是否合法
      */
-    public static boolean isValid(int pageNum, int pageSize) {
-        return pageNum > 0 && pageSize > 0 && pageNum <= MAX_PAGE_NUM && pageSize <= MAX_PAGE_SIZE;
+    public static boolean isValid(int current, int size) {
+        return current > 0 && size > 0 && current <= MAX_PAGE_NUM && size <= MAX_PAGE_SIZE;
     }
     
     /**
@@ -189,12 +189,12 @@ public class PageUtil {
         /**
          * 当前页码
          */
-        private Integer pageNum;
+        private Integer current;
         
         /**
          * 每页大小
          */
-        private Integer pageSize;
+        private Integer size;
         
         /**
          * 总页数
@@ -205,14 +205,14 @@ public class PageUtil {
          * 是否有下一页
          */
         public boolean hasNext() {
-            return pageNum < pages;
+            return current < pages;
         }
         
         /**
          * 是否有上一页
          */
         public boolean hasPrevious() {
-            return pageNum > 1;
+            return current > 1;
         }
         
         /**

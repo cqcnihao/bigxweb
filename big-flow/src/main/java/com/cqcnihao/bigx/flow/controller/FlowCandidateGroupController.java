@@ -44,11 +44,11 @@ public class FlowCandidateGroupController extends BaseController {
     @Operation(summary = "分页查询候选组列表", description = "支持按组编码或组名称关键词搜索")
     @SaCheckPermission("flow:candidate-group:list")
     public Result<IPage<FlowCandidateGroup>> page(
-            @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") int pageNum,
-            @Parameter(description = "每页大小", example = "10") @RequestParam(defaultValue = "10") int pageSize,
+            @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") int current,
+            @Parameter(description = "每页大小", example = "10") @RequestParam(defaultValue = "10") int size,
             @Parameter(description = "关键词") @RequestParam(required = false) String keyword) {
-        log.info("分页查询候选组: pageNum={}, pageSize={}, keyword={}", pageNum, pageSize, keyword);
-        IPage<FlowCandidateGroup> page = candidateGroupService.pageGroups(pageNum, pageSize, keyword);
+        log.info("分页查询候选组: current={}, size={}, keyword={}", current, size, keyword);
+        IPage<FlowCandidateGroup> page = candidateGroupService.pageGroups(current, size, keyword);
         return Result.success(page);
     }
 

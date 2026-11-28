@@ -3,7 +3,7 @@
     <template #header>
       <div class="card-header">
         <span>发票管理</span>
-        <el-button v-if="authStore.hasPermission('invoice:create')" type="primary" :icon="Plus" @click="openDialog()">新增发票</el-button>
+        <el-button v-if="authStore.hasPermission('business:invoice:create')" type="primary" :icon="Plus" @click="openDialog()">新增发票</el-button>
       </div>
     </template>
     <el-form :inline="true" :model="queryForm" class="query-form">
@@ -54,29 +54,29 @@
       <el-table-column label="操作" width="260" fixed="right">
         <template #default="{ row }">
           <template v-if="row.status === 0">
-            <el-button v-if="authStore.hasPermission('invoice:update')" size="small" type="primary" link :icon="Edit" @click="openDialog(row)">编辑</el-button>
-            <el-button v-if="authStore.hasPermission('invoice:update')" size="small" type="success" link :icon="Check" @click="handleConfirm(row)">确认</el-button>
-            <el-button v-if="authStore.hasPermission('invoice:update')" size="small" type="info" link @click="handleCancel(row)">取消</el-button>
+            <el-button v-if="authStore.hasPermission('business:invoice:update')" size="small" type="primary" link :icon="Edit" @click="openDialog(row)">编辑</el-button>
+            <el-button v-if="authStore.hasPermission('business:invoice:update')" size="small" type="success" link :icon="Check" @click="handleConfirm(row)">确认</el-button>
+            <el-button v-if="authStore.hasPermission('business:invoice:update')" size="small" type="info" link @click="handleCancel(row)">取消</el-button>
           </template>
           <template v-else-if="row.status === 1">
-            <el-button v-if="authStore.hasPermission('invoice:update')" size="small" type="primary" link :icon="Edit" @click="openDialog(row)">编辑</el-button>
-            <el-button v-if="authStore.hasPermission('invoice:delete')" size="small" type="danger" link :icon="Delete" @click="handleDelete(row)">删除</el-button>
+            <el-button v-if="authStore.hasPermission('business:invoice:update')" size="small" type="primary" link :icon="Edit" @click="openDialog(row)">编辑</el-button>
+            <el-button v-if="authStore.hasPermission('business:invoice:delete')" size="small" type="danger" link :icon="Delete" @click="handleDelete(row)">删除</el-button>
           </template>
           <template v-else-if="row.status === 2">
-            <el-button v-if="authStore.hasPermission('invoice:update')" size="small" type="success" link :icon="Check" @click="handleConfirm(row)">应用修改</el-button>
-            <el-button v-if="authStore.hasPermission('invoice:update')" size="small" type="info" link @click="handleCancel(row)">丢弃修改</el-button>
+            <el-button v-if="authStore.hasPermission('business:invoice:update')" size="small" type="success" link :icon="Check" @click="handleConfirm(row)">应用修改</el-button>
+            <el-button v-if="authStore.hasPermission('business:invoice:update')" size="small" type="info" link @click="handleCancel(row)">丢弃修改</el-button>
           </template>
           <template v-else-if="row.status === 3">
-            <el-button v-if="authStore.hasPermission('invoice:delete')" size="small" type="danger" link :icon="Delete" @click="handleConfirmDelete(row)">确认删除</el-button>
-            <el-button v-if="authStore.hasPermission('invoice:update')" size="small" type="info" link @click="handleCancel(row)">恢复</el-button>
+            <el-button v-if="authStore.hasPermission('business:invoice:delete')" size="small" type="danger" link :icon="Delete" @click="handleConfirmDelete(row)">确认删除</el-button>
+            <el-button v-if="authStore.hasPermission('business:invoice:update')" size="small" type="info" link @click="handleCancel(row)">恢复</el-button>
           </template>
         </template>
       </el-table-column>
     </el-table>
     <el-pagination
       class="pagination"
-      v-model:current-page="queryForm.pageNum"
-      v-model:page-size="queryForm.pageSize"
+      v-model:current-page="queryForm.current"
+      v-model:page-size="queryForm.size"
       :total="total"
       :page-sizes="[10, 20, 50, 100]"
       layout="total, sizes, prev, pager, next, jumper"
@@ -124,7 +124,6 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh, Edit, Delete, Check } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { getInvoicePage, createInvoice, updateInvoice, deleteInvoice, confirmInvoice, cancelInvoice } from '@/api/invoice'
@@ -135,8 +134,8 @@ const tableData = ref([])
 const total = ref(0)
 
 const queryForm = ref({
-  pageNum: 1,
-  pageSize: 10,
+  current: 1,
+  size: 10,
   name: '',
   status: null
 })
@@ -169,8 +168,8 @@ async function loadData() {
   loading.value = true
   try {
     const mapped = {
-      current: queryForm.value.pageNum,
-      size: queryForm.value.pageSize,
+      current: queryForm.value.current,
+      size: queryForm.value.size,
       keyword: queryForm.value.name || undefined,
       status: queryForm.value.status
     }
@@ -185,7 +184,7 @@ async function loadData() {
 }
 
 function resetQuery() {
-  queryForm.value = { pageNum: 1, pageSize: 10, name: '', status: null }
+  queryForm.value = { current: 1, size: 10, name: '', status: null }
   loadData()
 }
 

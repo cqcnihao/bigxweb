@@ -34,86 +34,84 @@ public class Result<T> implements IResult<T> {
     private long timestamp;
 
     // ==================== 兼容旧版静态方法 ====================
-    // 这些方法委托给 IResult 接口的静态方法，保持向后兼容
+    // 这些方法委托给 IResult 接口的静态方法，保持向后兼容。
+    // 由于 IResult 静态工厂返回 IResult<T>，而各 Controller 方法签名为 Result<T>，
+    // 这里保留 Result<T> 返回类型的兼容工厂；新代码如果返回类型为 IResult<T>，
+    // 可直接使用 IResult.success()/error()/fail()。
 
     /**
      * 成功响应（无数据）
-     * @deprecated 使用 IResult.success() 替代
      */
-    @Deprecated
     public static <T> Result<T> success() {
-        return (Result<T>) IResult.success();
+        return from(IResult.success());
     }
 
     /**
      * 成功响应（带数据）
-     * @deprecated 使用 IResult.success(data) 替代
      */
-    @Deprecated
     public static <T> Result<T> success(T data) {
-        return (Result<T>) IResult.success(data);
+        return from(IResult.success(data));
     }
 
     /**
      * 成功响应（带消息和数据）
-     * @deprecated 使用 IResult.success(message, data) 替代
      */
-    @Deprecated
     public static <T> Result<T> success(String message, T data) {
-        return (Result<T>) IResult.success(message, data);
+        return from(IResult.success(message, data));
     }
 
     /**
      * 失败响应（无消息）
-     * @deprecated 使用 IResult.error() 替代
      */
-    @Deprecated
     public static <T> Result<T> error() {
-        return (Result<T>) IResult.error();
+        return from(IResult.error());
     }
 
     /**
      * 失败响应（带消息）
-     * @deprecated 使用 IResult.error(message) 替代
      */
-    @Deprecated
     public static <T> Result<T> error(String message) {
-        return (Result<T>) IResult.error(message);
+        return from(IResult.error(message));
     }
 
     /**
      * 失败响应（带错误码和消息）
-     * @deprecated 使用 IResult.error(code, message) 替代
      */
-    @Deprecated
     public static <T> Result<T> error(String code, String message) {
-        return (Result<T>) IResult.error(code, message);
+        return from(IResult.error(code, message));
     }
 
     /**
-     * 失败响应（fail 方法）
-     * @deprecated 使用 IResult.fail() 替代
+     * 失败响应（fail 作为 error 的别名）
      */
-    @Deprecated
     public static <T> Result<T> fail() {
-        return (Result<T>) IResult.fail();
+        return from(IResult.fail());
     }
 
     /**
      * 失败响应（带消息）
-     * @deprecated 使用 IResult.fail(message) 替代
      */
-    @Deprecated
     public static <T> Result<T> fail(String message) {
-        return (Result<T>) IResult.fail(message);
+        return from(IResult.fail(message));
     }
 
     /**
      * 失败响应（带错误码和消息）
-     * @deprecated 使用 IResult.fail(code, message) 替代
      */
-    @Deprecated
     public static <T> Result<T> fail(String code, String message) {
-        return (Result<T>) IResult.fail(code, message);
+        return from(IResult.fail(code, message));
+    }
+
+    /**
+     * 将 IResult 字段复制到 Result，避免 raw 类型转换带来的 unchecked 警告
+     */
+    private static <T> Result<T> from(IResult<T> source) {
+        Result<T> result = new Result<>();
+        result.setSuccess(source.isSuccess());
+        result.setCode(source.getCode());
+        result.setMessage(source.getMessage());
+        result.setData(source.getData());
+        result.setTimestamp(source.getTimestamp());
+        return result;
     }
 }

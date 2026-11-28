@@ -38,15 +38,15 @@ public class ExecutionLogController extends BaseController {
     @GetMapping("/page")
     @SaCheckPermission("quartz:job:list")
     public Result<IPage<ExecutionLogVO>> page(
-            @Parameter(description = "页码") @RequestParam(value = "pageNum", defaultValue = "1") long pageNum,
-            @Parameter(description = "每页大小") @RequestParam(value = "pageSize", defaultValue = "10") long pageSize,
+            @Parameter(description = "页码") @RequestParam(value = "current", defaultValue = "1") long current,
+            @Parameter(description = "每页大小") @RequestParam(value = "size", defaultValue = "10") long size,
             @Parameter(description = "任务ID") @RequestParam(required = false) Long taskId,
             @Parameter(description = "状态 1=成功 0=失败") @RequestParam(required = false) Integer status,
             @Parameter(description = "任务名称（模糊）") @RequestParam(required = false) String jobName,
             @Parameter(description = "触发方式 定时触发/手动触发") @RequestParam(required = false) String triggerType) {
-        log.info("分页查询执行日志: pageNum={}, pageSize={}, taskId={}, status={}, jobName={}, triggerType={}",
-                pageNum, pageSize, taskId, status, jobName, triggerType);
-        return Result.success(taskService.logPage(pageNum, pageSize, taskId, status, jobName, triggerType));
+        log.info("分页查询执行日志: current={}, size={}, taskId={}, status={}, jobName={}, triggerType={}",
+                current, size, taskId, status, jobName, triggerType);
+        return Result.success(taskService.logPage(current, size, taskId, status, jobName, triggerType));
     }
 
     @Operation(summary = "批量删除执行日志")

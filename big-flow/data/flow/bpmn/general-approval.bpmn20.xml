@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="http://www.bigweb.com/flow"
+             id="general-approval-def">
+
+    <process id="general-approval" name="通用审批流程" isExecutable="true">
+
+        <startEvent id="startEvent" name="提交申请"/>
+
+        <!-- 直属上级审批 -->
+        <userTask id="directSupervisor" name="直属上级审批">
+            <documentation>直属上级审批申请内容</documentation>
+        </userTask>
+
+        <!-- 审批结果网关 -->
+        <exclusiveGateway id="resultGateway" name="审批结果"/>
+
+        <!-- 二级审批（可配置） -->
+        <userTask id="secondApproval" name="二级审批">
+            <documentation>二级审批人审核</documentation>
+        </userTask>
+
+        <!-- 归档 -->
+        <userTask id="archive" name="归档确认">
+            <documentation>流程归档</documentation>
+        </userTask>
+
+        <endEvent id="approvedEnd" name="审批通过"/>
+        <endEvent id="rejectedEnd" name="审批驳回"/>
+
+        <sequenceFlow id="flow1" sourceRef="startEvent" targetRef="directSupervisor"/>
+        <sequenceFlow id="flow2" sourceRef="directSupervisor" targetRef="resultGateway"/>
+
+        <sequenceFlow id="flow_approved" sourceRef="resultGateway" targetRef="secondApproval">
+            <conditionExpression xsi:type="tFormalExpression"
+                xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${approved == true}</conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_rejected" sourceRef="resultGateway" targetRef="rejectedEnd">
+            <conditionExpression xsi:type="tFormalExpression"
+                xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${approved == false}</conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="flow3" sourceRef="secondApproval" targetRef="archive"/>
+        <sequenceFlow id="flow4" sourceRef="archive" targetRef="approvedEnd"/>
+
+    </process>
+</definitions>

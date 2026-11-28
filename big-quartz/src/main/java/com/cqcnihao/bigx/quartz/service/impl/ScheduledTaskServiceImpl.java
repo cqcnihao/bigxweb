@@ -277,13 +277,21 @@ public class ScheduledTaskServiceImpl
                 cronBuilder.withMisfireHandlingInstructionIgnoreMisfires();
             }
 
+            JobKey jobKey = jobKey(task);
             Trigger trigger = TriggerBuilder.newTrigger()
                     .withIdentity(triggerKey(task))
-                    .forJob(jobDetail)
+                    .forJob(jobKey)
                     .withSchedule(cronBuilder)
                     .build();
 
-            scheduler.scheduleJob(jobDetail, trigger);
+            // Job 已存在时（如暂停后恢复），只替换触发器，避免重复注册报
+            // "Unable to store Job ... because one already exists"
+            if (scheduler.checkExists(jobKey)) {
+                scheduler.rescheduleJob(triggerKey(task), trigger);
+            } else {
+                scheduler.addJob(jobDetail, true);
+                scheduler.scheduleJob(trigger);
+            }
 
             Date nextFireTime = trigger.getNextFireTime();
             if (nextFireTime != null) {

@@ -29,7 +29,12 @@ public class WechatNotificationChannel implements NotificationChannel {
     @Value("${flow.notification.wechat.agent-id:}")
     private String agentId;
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final RestTemplate restTemplate;
+
+    /** P1-6：改为构造注入统一配置的超时 RestTemplate，替代各自 new RestTemplate() */
+    public WechatNotificationChannel(RestTemplate notificationRestTemplate) {
+        this.restTemplate = notificationRestTemplate;
+    }
 
     private static final String TOKEN_URL = "https://qyapi.weixin.qq.com/cgi-bin/gettoken?corpid=%s&corpsecret=%s";
     private static final String SEND_URL = "https://qyapi.weixin.qq.com/cgi-bin/message/send?access_token=%s";

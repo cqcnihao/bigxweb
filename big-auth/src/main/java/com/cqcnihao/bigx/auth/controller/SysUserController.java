@@ -40,8 +40,8 @@ public class SysUserController extends BaseController {
     @SaCheckPermission("auth:user:list")
     @OperationLog(module = "用户管理", operationType = "query", description = "分页查询用户")
     public Result<IPage<UserVO>> page(
-            @RequestParam(defaultValue = "1") long current,
-            @RequestParam(defaultValue = "10") long size,
+            @RequestParam(value = "current", defaultValue = "1") long current,
+            @RequestParam(value = "size", defaultValue = "10") long size,
             @RequestParam(required = false) String keyword) {
         return Result.success(userService.page(current, size, keyword));
     }

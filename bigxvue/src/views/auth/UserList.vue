@@ -41,8 +41,8 @@
     </el-table>
     <el-pagination
       class="pagination"
-      v-model:current-page="queryForm.pageNum"
-      v-model:page-size="queryForm.pageSize"
+      v-model:current-page="queryForm.current"
+      v-model:page-size="queryForm.size"
       :total="total"
       :page-sizes="[10, 20, 50, 100]"
       layout="total, sizes, prev, pager, next, jumper"
@@ -92,7 +92,6 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh, Edit, Delete, UserFilled } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { getUserPage, createUser, updateUser, deleteUser, assignRoles, resetPassword } from '@/api/user'
@@ -103,7 +102,7 @@ const loading = ref(false)
 const tableData = ref([])
 const total = ref(0)
 
-const queryForm = ref({ pageNum: 1, pageSize: 10, name: '' })
+const queryForm = ref({ current: 1, size: 10, name: '' })
 const dialogVisible = ref(false)
 const isEdit = ref(false)
 const submitting = ref(false)
@@ -118,8 +117,8 @@ async function loadData() {
   loading.value = true
   try {
     const res = await getUserPage({
-      current: queryForm.value.pageNum,
-      size: queryForm.value.pageSize,
+      current: queryForm.value.current,
+      size: queryForm.value.size,
       keyword: queryForm.value.name || undefined
     })
     const data = res.data || {}
@@ -129,7 +128,7 @@ async function loadData() {
 }
 
 function resetQuery() {
-  queryForm.value = { pageNum: 1, pageSize: 10, name: '' }
+  queryForm.value = { current: 1, size: 10, name: '' }
   loadData()
 }
 

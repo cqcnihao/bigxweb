@@ -25,13 +25,13 @@ public interface FlowFormDefinitionService extends IRepository<FlowFormDefinitio
     /**
      * 分页查询表单列表
      *
-     * @param pageNum  页码
-     * @param pageSize 每页大小
+     * @param current  页码
+     * @param size 每页大小
      * @param formName 表单名称（模糊）
      * @param status   状态
      * @return 分页结果
      */
-    IPage<FlowFormDefinition> pageForms(int pageNum, int pageSize, String formName, Integer status);
+    IPage<FlowFormDefinition> pageForms(int current, int size, String formName, Integer status);
 
     /**
      * 创建表单

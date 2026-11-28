@@ -9,7 +9,7 @@
               <p class="stat-value">{{ card.value }}</p>
             </div>
             <el-icon :size="48" :color="card.color" class="stat-icon">
-              <component :is="card.icon" />
+              <component :is="iconMap[card.icon]" />
             </el-icon>
           </div>
         </el-card>
@@ -86,6 +86,9 @@
 <script setup>
 import { computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+// F1：图标按需引入（替代 main.js 全量注册）；统计卡片图标为字符串名，经 iconMap 解析
+import { User, Lock } from '@element-plus/icons-vue'
+import { iconMap } from '@/utils/icons'
 
 const authStore = useAuthStore()
 

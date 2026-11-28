@@ -35,7 +35,12 @@ public class SmsNotificationChannel implements NotificationChannel {
     @Value("${flow.notification.sms.template-code:}")
     private String templateCode;
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final RestTemplate restTemplate;
+
+    /** P1-6：改为构造注入统一配置的超时 RestTemplate，替代各自 new RestTemplate() */
+    public SmsNotificationChannel(RestTemplate notificationRestTemplate) {
+        this.restTemplate = notificationRestTemplate;
+    }
 
     @Override
     public String channelType() {

@@ -15,6 +15,7 @@ import com.cqcnihao.bigx.flow.entity.FlowInstance;
 import com.cqcnihao.bigx.flow.entity.FlowTask;
 import com.cqcnihao.bigx.flow.mapper.FlowTaskMapper;
 import com.cqcnihao.bigx.flow.service.FlowApprovalService;
+import com.cqcnihao.bigx.flow.service.FlowCandidateGroupMemberService;
 import com.cqcnihao.bigx.flow.service.FlowInstanceService;
 import com.cqcnihao.bigx.flow.service.FlowNotificationService;
 import com.cqcnihao.bigx.flow.service.FlowTaskService;
@@ -29,15 +30,25 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
  * 流程任务服务实现
- * 
+ * <p>
+ * TODO(Q1)：本类职责偏重（审批/转办/加签/批量/通知混杂，750+ 行），建议后续按领域拆分为
+ * 独立的审批、转办、批量等 Service；当前仅做了安全的局部抽取（审批记录构建、通知发送），
+ * 未改变任何对外接口与行为。
+ *
  * @author bigweb
  */
 @Slf4j
@@ -93,6 +104,14 @@ public class FlowTaskServiceImpl extends AbstractRepository<FlowTaskMapper, Flow
     @Autowired
     private DistributedLockService distributedLockService;
 
+    @Autowired
+    @Lazy
+    private FlowCandidateGroupMemberService candidateGroupMemberService;
+
+    /** P1-7：以编程式事务替代方法级 @Transactional，使分布式锁在事务开启前获取，缩小锁边界 */
+    @Autowired
+    private TransactionTemplate transactionTemplate;
+
     @Override
     public List<FlowTask> pendingTasks(String assignee) {
         LambdaQueryWrapper<FlowTask> wrapper = new LambdaQueryWrapper<>();
@@ -106,42 +125,59 @@ public class FlowTaskServiceImpl extends AbstractRepository<FlowTaskMapper, Flow
     private static final int MAX_PAGE_SIZE = 200;
 
     @Override
-    public IPage<FlowTask> pagePendingTasks(int pageNum, int pageSize, String assignee) {
-        pageSize = Math.min(pageSize, MAX_PAGE_SIZE);
+    public IPage<FlowTask> pagePendingTasks(int current, int size, String assignee) {
+        size = Math.min(size, MAX_PAGE_SIZE);
         LambdaQueryWrapper<FlowTask> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(FlowTask::getAssignee, assignee)
                 .in(FlowTask::getStatus, 1, 2) // 待办理、已拾取
                 .orderByAsc(FlowTask::getCreateTime);
-        return page(new Page<>(pageNum, pageSize), wrapper);
+        return page(new Page<>(current, size), wrapper);
     }
 
     @Override
-    public IPage<FlowTask> pageCompletedTasks(int pageNum, int pageSize, String assignee) {
-        pageSize = Math.min(pageSize, MAX_PAGE_SIZE);
+    public IPage<FlowTask> pageCompletedTasks(int current, int size, String assignee) {
+        size = Math.min(size, MAX_PAGE_SIZE);
         LambdaQueryWrapper<FlowTask> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(FlowTask::getAssignee, assignee)
                 .eq(FlowTask::getStatus, 0) // 已完成
                 .orderByDesc(FlowTask::getEndTime);
-        return page(new Page<>(pageNum, pageSize), wrapper);
+        return page(new Page<>(current, size), wrapper);
     }
 
     @Override
     public List<FlowTask> claimableTasks(String userId) {
-        LambdaQueryWrapper<FlowTask> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(FlowTask::getStatus, 1) // 待办理（未分配办理人，在候选列表中）
-                .like(FlowTask::getCandidateUsers, userId)
-                .orderByAsc(FlowTask::getCreateTime);
-        return list(wrapper);
+        List<String> groupCodes = candidateGroupMemberService.listGroupCodesByUserId(userId);
+        return list(buildClaimableWrapper(userId, groupCodes));
     }
 
     @Override
-    public IPage<FlowTask> pageClaimableTasks(int pageNum, int pageSize, String userId) {
-        pageSize = Math.min(pageSize, MAX_PAGE_SIZE);
+    public IPage<FlowTask> pageClaimableTasks(int current, int size, String userId) {
+        size = Math.min(size, MAX_PAGE_SIZE);
+        List<String> groupCodes = candidateGroupMemberService.listGroupCodesByUserId(userId);
+        return page(new Page<>(current, size), buildClaimableWrapper(userId, groupCodes));
+    }
+
+    /**
+     * 构建「可拾取任务」查询条件。
+     * <p>
+     * P1-4：候选用户/候选组为 CSV 逗号分隔存储，原 like '%x%' 写法无法走索引，
+     * 且可能误匹配子串（如组编码 "grp1" 命中 "grp12"）。改为 FIND_IN_SET 精确匹配
+     * CSV 元素，语义等价且更严格；若后续拆出候选关联表并建冗余索引可进一步优化，
+     * 当前为最小侵入改法。{0} 为 MP 预编译占位符，无注入风险。
+     */
+    private LambdaQueryWrapper<FlowTask> buildClaimableWrapper(String userId, List<String> groupCodes) {
         LambdaQueryWrapper<FlowTask> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(FlowTask::getStatus, 1)
-                .like(FlowTask::getCandidateUsers, userId)
+                .and(w -> {
+                    w.apply("FIND_IN_SET({0}, candidate_users)", userId);
+                    if (!groupCodes.isEmpty()) {
+                        for (String code : groupCodes) {
+                            w.or().apply("FIND_IN_SET({0}, candidate_groups)", code);
+                        }
+                    }
+                })
                 .orderByAsc(FlowTask::getCreateTime);
-        return page(new Page<>(pageNum, pageSize), wrapper);
+        return wrapper;
     }
 
     @Override
@@ -186,7 +222,8 @@ public class FlowTaskServiceImpl extends AbstractRepository<FlowTaskMapper, Flow
             log.info("拾取任务成功: taskId={}, userId={}", taskId, userId);
         } catch (Exception e) {
             log.error("拾取任务失败: taskId={}", taskId, e);
-            throw new BusinessException("500", "拾取任务失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "拾取任务失败，请稍后重试");
         }
     }
 
@@ -198,7 +235,8 @@ public class FlowTaskServiceImpl extends AbstractRepository<FlowTaskMapper, Flow
         // 校验当前用户是否为该任务的办理人，防止越权归还他人任务
         if (flowTask.getAssignee() != null
                 && !String.valueOf(flowTask.getAssignee()).equals(userId)) {
-            throw new BusinessException("403", "$1");
+            // Q3：修复遗留占位符，恢复正常业务文案
+            throw new BusinessException("403", "无权操作该任务，仅办理人可归还任务");
         }
 
         try {
@@ -215,24 +253,37 @@ public class FlowTaskServiceImpl extends AbstractRepository<FlowTaskMapper, Flow
             log.info("归还任务成功: taskId={}", taskId);
         } catch (Exception e) {
             log.error("归还任务失败: taskId={}", taskId, e);
-            throw new BusinessException("500", "归还任务失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "归还任务失败，请稍后重试");
         }
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void completeTask(CompleteTaskRequest request, String userId, String userName) {
-        // 分布式锁防止同一任务被并发审批
+        completeTask(request, userId, userName, true);
+    }
+
+    /**
+     * 完成任务。
+     * <p>
+     * P1-7：移除方法级 @Transactional，改为在分布式锁内用 TransactionTemplate 开启事务，
+     * 锁在事务开启前获取、事务提交后释放，缩小分布式锁覆盖的事务范围（锁不再包裹整个事务）。
+     *
+     * @param notifyStarter 是否发送审批结果通知（批量审批场景下由外层合并发送）
+     */
+    private void completeTask(CompleteTaskRequest request, String userId, String userName, boolean notifyStarter) {
+        // 分布式锁防止同一任务被并发审批（事务在锁内开启，提交后才释放锁）
         distributedLockService.executeWithLock("task:" + request.getTaskId(), () -> {
-            doCompleteTask(request, userId, userName);
+            transactionTemplate.executeWithoutResult(status ->
+                    doCompleteTask(request, userId, userName, notifyStarter));
             return null;
         });
     }
 
     /**
-     * 实际完成任务逻辑（已在分布式锁保护下执行）
+     * 实际完成任务逻辑（已在分布式锁保护、事务上下文中执行）
      */
-    private void doCompleteTask(CompleteTaskRequest request, String userId, String userName) {
+    private void doCompleteTask(CompleteTaskRequest request, String userId, String userName, boolean notifyStarter) {
         FlowTask flowTask = getTaskByTaskId(request.getTaskId());
 
         try {
@@ -259,17 +310,10 @@ public class FlowTaskServiceImpl extends AbstractRepository<FlowTaskMapper, Flow
             }
             updateById(flowTask);
 
-            // 保存审批记录
-            FlowApproval approval = new FlowApproval()
-                    .setFlowTaskId(flowTask.getId())
-                    .setFlowInstanceId(flowTask.getFlowInstanceId())
-                    .setTaskName(flowTask.getTaskName())
-                    .setAssignee(userId)
-                    .setAssigneeName(userName)
-                    .setAction(request.getAction())
-                    .setComment(request.getComment())
+            // 保存审批记录（Q1：公共字段抽取）
+            FlowApproval approval = buildApproval(flowTask, userId, userName,
+                    request.getAction(), request.getComment(), endTime)
                     .setAttachment(request.getAttachment())
-                    .setApprovalTime(endTime)
                     .setDuration(flowTask.getDuration());
             flowApprovalService.save(approval);
 
@@ -279,25 +323,70 @@ public class FlowTaskServiceImpl extends AbstractRepository<FlowTaskMapper, Flow
             // 检查流程实例是否已完成
             checkAndCompleteInstance(flowTask.getFlowInstanceId());
 
-            // 通知流程发起人审批结果
-            try {
-                FlowInstance instance = flowInstanceService.getById(flowTask.getFlowInstanceId());
-                if (instance != null && instance.getStartUserId() != null) {
-                    String instanceTitle = instance.getTitle() != null ? instance.getTitle() : "未命名流程";
-                    flowNotificationService.sendApprovalResultNotification(
-                            instance.getStartUserId(), instanceTitle,
-                            request.getAction(), userName, request.getComment(),
-                            flowTask.getFlowInstanceId(), flowTask.getTaskId());
-                }
-            } catch (Exception e) {
-                log.warn("发送审批结果通知失败（非致命）: {}", e.getMessage());
+            // 通知流程发起人审批结果（P1-7：外部通知移到事务提交后发送）
+            if (notifyStarter) {
+                sendApprovalResultAfterCommit(flowTask.getFlowInstanceId(), flowTask.getTaskId(),
+                        request.getAction(), userName, request.getComment());
             }
 
             log.info("完成任务成功: taskId={}, action={}", request.getTaskId(), request.getAction());
         } catch (Exception e) {
             log.error("完成任务失败: taskId={}", request.getTaskId(), e);
-            throw new BusinessException("500", "完成任务失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "完成任务失败，请稍后重试");
         }
+    }
+
+    /**
+     * 事务提交后发送审批结果通知（P1-7：外部 HTTP 调用移出事务，缩短事务持锁时间）。
+     * 无事务上下文时兜底直接发送，保持原有行为。
+     */
+    private void sendApprovalResultAfterCommit(Long flowInstanceId, String taskId,
+                                               String action, String userName, String comment) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            sendApprovalResultNotification(flowInstanceId, taskId, action, userName, comment);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                sendApprovalResultNotification(flowInstanceId, taskId, action, userName, comment);
+            }
+        });
+    }
+
+    /**
+     * 发送审批结果通知（发送失败仅记录日志，不影响主流程）
+     */
+    private void sendApprovalResultNotification(Long flowInstanceId, String taskId,
+                                                String action, String userName, String comment) {
+        try {
+            FlowInstance instance = flowInstanceService.getById(flowInstanceId);
+            if (instance != null && instance.getStartUserId() != null) {
+                String instanceTitle = instance.getTitle() != null ? instance.getTitle() : "未命名流程";
+                flowNotificationService.sendApprovalResultNotification(
+                        instance.getStartUserId(), instanceTitle,
+                        action, userName, comment, flowInstanceId, taskId);
+            }
+        } catch (Exception e) {
+            log.warn("发送审批结果通知失败（非致命）: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * 构建审批记录公共字段（Q1：内聚抽取，减少各操作间的重复代码）
+     */
+    private FlowApproval buildApproval(FlowTask flowTask, String userId, String userName,
+                                       String action, String comment, LocalDateTime approvalTime) {
+        return new FlowApproval()
+                .setFlowTaskId(flowTask.getId())
+                .setFlowInstanceId(flowTask.getFlowInstanceId())
+                .setTaskName(flowTask.getTaskName())
+                .setAssignee(userId)
+                .setAssigneeName(userName)
+                .setAction(action)
+                .setComment(comment)
+                .setApprovalTime(approvalTime);
     }
 
     @Override
@@ -323,23 +412,18 @@ public class FlowTaskServiceImpl extends AbstractRepository<FlowTaskMapper, Flow
                 throw e;
             }
 
-            // 保存审批记录（转办记录）
-            FlowApproval approval = new FlowApproval()
-                    .setFlowTaskId(flowTask.getId())
-                    .setFlowInstanceId(flowTask.getFlowInstanceId())
-                    .setTaskName(flowTask.getTaskName())
-                    .setAssignee(userId)
-                    .setAssigneeName(userName)
-                    .setAction("transfer")
-                    .setComment("转办给: " + request.getTargetAssigneeName() +
-                            (request.getReason() != null ? "，原因: " + request.getReason() : ""))
-                    .setApprovalTime(LocalDateTime.now());
+            // 保存审批记录（转办记录）（Q1：公共字段抽取）
+            FlowApproval approval = buildApproval(flowTask, userId, userName, "transfer",
+                    "转办给: " + request.getTargetAssigneeName() +
+                            (request.getReason() != null ? "，原因: " + request.getReason() : ""),
+                    LocalDateTime.now());
             flowApprovalService.save(approval);
 
             log.info("转办任务成功: taskId={}, target={}", request.getTaskId(), request.getTargetAssignee());
         } catch (Exception e) {
             log.error("转办任务失败: taskId={}", request.getTaskId(), e);
-            throw new BusinessException("500", "转办任务失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "转办任务失败，请稍后重试");
         }
     }
 
@@ -352,22 +436,16 @@ public class FlowTaskServiceImpl extends AbstractRepository<FlowTaskMapper, Flow
             // Flowable委派
             flowableTaskService.delegateTask(taskId, targetUserId);
 
-            // 保存审批记录（委派记录）
-            FlowApproval approval = new FlowApproval()
-                    .setFlowTaskId(flowTask.getId())
-                    .setFlowInstanceId(flowTask.getFlowInstanceId())
-                    .setTaskName(flowTask.getTaskName())
-                    .setAssignee(userId)
-                    .setAssigneeName(userName)
-                    .setAction("delegate")
-                    .setComment("委派给: " + targetUserId)
-                    .setApprovalTime(LocalDateTime.now());
+            // 保存审批记录（委派记录）（Q1：公共字段抽取）
+            FlowApproval approval = buildApproval(flowTask, userId, userName, "delegate",
+                    "委派给: " + targetUserId, LocalDateTime.now());
             flowApprovalService.save(approval);
 
             log.info("委派任务成功: taskId={}, target={}", taskId, targetUserId);
         } catch (Exception e) {
             log.error("委派任务失败: taskId={}", taskId, e);
-            throw new BusinessException("500", "委派任务失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "委派任务失败，请稍后重试");
         }
     }
 
@@ -398,11 +476,20 @@ public class FlowTaskServiceImpl extends AbstractRepository<FlowTaskMapper, Flow
                     .processInstanceId(instance.getProcessInstanceId())
                     .list();
 
+            // P1-2：一次 in 查询已存在的 taskId 集合，内存求差，避免循环逐条 count
+            List<String> flowableTaskIds = tasks.stream().map(Task::getId).collect(Collectors.toList());
+            Set<String> existingTaskIds = flowableTaskIds.isEmpty()
+                    ? Collections.emptySet()
+                    : list(new LambdaQueryWrapper<FlowTask>()
+                            .select(FlowTask::getTaskId)
+                            .in(FlowTask::getTaskId, flowableTaskIds))
+                            .stream()
+                            .map(FlowTask::getTaskId)
+                            .collect(Collectors.toSet());
+
             for (Task task : tasks) {
-                // 检查是否已存在
-                LambdaQueryWrapper<FlowTask> existWrapper = new LambdaQueryWrapper<>();
-                existWrapper.eq(FlowTask::getTaskId, task.getId());
-                if (count(existWrapper) == 0) {
+                // 内存判断是否已存在
+                if (!existingTaskIds.contains(task.getId())) {
                     FlowTask newTask = new FlowTask()
                             .setFlowInstanceId(flowInstanceId)
                             .setTaskId(task.getId())
@@ -508,16 +595,10 @@ public class FlowTaskServiceImpl extends AbstractRepository<FlowTaskMapper, Flow
                     .setComment("驳回: " + request.getReason());
             updateById(flowTask);
 
-            // 保存审批记录
-            FlowApproval approval = new FlowApproval()
-                    .setFlowTaskId(flowTask.getId())
-                    .setFlowInstanceId(flowTask.getFlowInstanceId())
-                    .setTaskName(flowTask.getTaskName())
-                    .setAssignee(userId)
-                    .setAssigneeName(userName)
-                    .setAction("reject")
-                    .setComment("驳回到节点: " + targetActivityId + "，原因: " + request.getReason())
-                    .setApprovalTime(LocalDateTime.now());
+            // 保存审批记录（Q1：公共字段抽取）
+            FlowApproval approval = buildApproval(flowTask, userId, userName, "reject",
+                    "驳回到节点: " + targetActivityId + "，原因: " + request.getReason(),
+                    LocalDateTime.now());
             flowApprovalService.save(approval);
 
             // 同步新任务
@@ -526,7 +607,8 @@ public class FlowTaskServiceImpl extends AbstractRepository<FlowTaskMapper, Flow
             log.info("驳回到节点成功: taskId={}, targetNode={}", request.getTaskId(), targetActivityId);
         } catch (Exception e) {
             log.error("驳回到节点失败: taskId={}", request.getTaskId(), e);
-            throw new BusinessException("500", "驳回到节点失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "驳回到节点失败，请稍后重试");
         }
     }
 
@@ -561,24 +643,19 @@ public class FlowTaskServiceImpl extends AbstractRepository<FlowTaskMapper, Flow
             }
             updateById(flowTask);
 
-            // 保存审批记录
-            FlowApproval approval = new FlowApproval()
-                    .setFlowTaskId(flowTask.getId())
-                    .setFlowInstanceId(flowTask.getFlowInstanceId())
-                    .setTaskName(flowTask.getTaskName())
-                    .setAssignee(userId)
-                    .setAssigneeName(userName)
-                    .setAction("addSign")
-                    .setComment(String.format("加签(%s): %s", request.getSignType(),
-                            String.join(",", request.getUserIds())))
-                    .setApprovalTime(LocalDateTime.now());
+            // 保存审批记录（Q1：公共字段抽取）
+            FlowApproval approval = buildApproval(flowTask, userId, userName, "addSign",
+                    String.format("加签(%s): %s", request.getSignType(),
+                            String.join(",", request.getUserIds())),
+                    LocalDateTime.now());
             flowApprovalService.save(approval);
 
             log.info("加签成功: taskId={}, signtype={}, users={}", request.getTaskId(),
                     request.getSignType(), request.getUserIds());
         } catch (Exception e) {
             log.error("加签失败: taskId={}", request.getTaskId(), e);
-            throw new BusinessException("500", "加签失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "加签失败，请稍后重试");
         }
     }
 
@@ -591,9 +668,29 @@ public class FlowTaskServiceImpl extends AbstractRepository<FlowTaskMapper, Flow
         String instanceTitle = (instance != null && instance.getTitle() != null)
                 ? instance.getTitle() : "未命名流程";
 
-        flowNotificationService.sendCcNotification(
-                userIds, flowTask.getTaskName(), instanceTitle, senderName,
-                flowTask.getFlowInstanceId(), flowTask.getTaskId());
+        // P1-7：抄送通知为外部调用，移到事务提交后发送，避免外部 HTTP 拖长事务
+        Long flowInstanceId = flowTask.getFlowInstanceId();
+        String flowableTaskId = flowTask.getTaskId();
+        String taskName = flowTask.getTaskName();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    try {
+                        flowNotificationService.sendCcNotification(
+                                userIds, taskName, instanceTitle, senderName,
+                                flowInstanceId, flowableTaskId);
+                    } catch (Exception e) {
+                        log.warn("发送抄送通知失败（非致命）: {}", e.getMessage());
+                    }
+                }
+            });
+        } else {
+            // 无事务上下文时兜底直接发送
+            flowNotificationService.sendCcNotification(
+                    userIds, taskName, instanceTitle, senderName,
+                    flowInstanceId, flowableTaskId);
+        }
 
         log.info("抄送成功: taskId={}, userIds={}", taskId, userIds);
     }
@@ -603,17 +700,20 @@ public class FlowTaskServiceImpl extends AbstractRepository<FlowTaskMapper, Flow
         List<String> taskIds = request.getTaskIds();
         BatchOperationResult result = BatchOperationResult.init(taskIds.size());
 
-        log.info("开始批量完成任务: userId={}, action={}, totalTasks={}", 
+        log.info("开始批量完成任务: userId={}, action={}, totalTasks={}",
                 userId, request.getAction(), taskIds.size());
 
+        List<String> successTaskIds = new ArrayList<>();
         for (String taskId : taskIds) {
             try {
                 // 根据操作类型执行不同逻辑
                 switch (request.getAction()) {
                     case "approve":
                     case "reject":
+                        // P1-3：批量完成场景下跳过单任务通知，循环结束后按实例合并发送
                         completeSingleTask(taskId, request, userId, userName);
                         result.addSuccess(taskId);
+                        successTaskIds.add(taskId);
                         break;
                     case "transfer":
                         transferSingleTask(taskId, request, userId, userName);
@@ -629,33 +729,88 @@ public class FlowTaskServiceImpl extends AbstractRepository<FlowTaskMapper, Flow
             }
         }
 
-        log.info("批量完成任务结束: success={}, fail={}", 
+        // P1-3：按流程实例合并发送审批结果通知（共享批量查询，同一实例只发一次）
+        if ("approve".equals(request.getAction()) || "reject".equals(request.getAction())) {
+            sendMergedApprovalNotifications(successTaskIds, request, userName);
+        }
+
+        log.info("批量完成任务结束: success={}, fail={}",
                 result.getSuccessCount(), result.getFailCount());
 
         return result;
     }
 
     /**
+     * 批量审批完成后按流程实例合并发送审批结果通知（P1-3）。
+     * <p>
+     * 一次 in 查询本地任务收集实例ID，一次 listByIds 批量查询流程实例，
+     * 同一实例的多个任务只发送一条合并通知，消除循环内重复查询与重复通知。
+     * 发送失败仅记录日志，不影响批量结果。
+     */
+    private void sendMergedApprovalNotifications(List<String> successTaskIds,
+                                                 BatchCompleteTaskRequest request, String userName) {
+        if (successTaskIds.isEmpty()) {
+            return;
+        }
+        try {
+            // 一次查询本地任务，按流程实例分组
+            List<FlowTask> tasks = list(new LambdaQueryWrapper<FlowTask>()
+                    .in(FlowTask::getTaskId, successTaskIds));
+            Map<Long, List<String>> instanceTaskIds = tasks.stream()
+                    .collect(Collectors.groupingBy(FlowTask::getFlowInstanceId,
+                            Collectors.mapping(FlowTask::getTaskId, Collectors.toList())));
+            if (instanceTaskIds.isEmpty()) {
+                return;
+            }
+
+            // 一次批量查询流程实例（共享实例查询）
+            Map<Long, FlowInstance> instanceMap = flowInstanceService
+                    .listByIds(instanceTaskIds.keySet()).stream()
+                    .collect(Collectors.toMap(FlowInstance::getId, i -> i));
+
+            for (Map.Entry<Long, List<String>> entry : instanceTaskIds.entrySet()) {
+                FlowInstance instance = instanceMap.get(entry.getKey());
+                if (instance == null || instance.getStartUserId() == null) {
+                    continue;
+                }
+                // 合并批内各任务的审批意见（独立意见优先，否则使用统一意见）
+                String mergedComment = entry.getValue().stream()
+                        .map(tid -> (request.getTaskComments() != null && request.getTaskComments().containsKey(tid))
+                                ? request.getTaskComments().get(tid) : request.getComment())
+                        .filter(c -> c != null && !c.isBlank())
+                        .collect(Collectors.joining("；"));
+                String instanceTitle = instance.getTitle() != null ? instance.getTitle() : "未命名流程";
+                flowNotificationService.sendApprovalResultNotification(
+                        instance.getStartUserId(), instanceTitle,
+                        request.getAction(), userName, mergedComment,
+                        instance.getId(), String.join(",", entry.getValue()));
+            }
+        } catch (Exception e) {
+            log.warn("批量审批结果通知发送失败（非致命）: {}", e.getMessage());
+        }
+    }
+
+    /**
      * 完成单个任务（内部方法）
      */
-    private void completeSingleTask(String taskId, BatchCompleteTaskRequest request, 
+    private void completeSingleTask(String taskId, BatchCompleteTaskRequest request,
                                     String userId, String userName) {
         // 构建 CompleteTaskRequest
         CompleteTaskRequest completeRequest = new CompleteTaskRequest();
         completeRequest.setTaskId(taskId);
         completeRequest.setAction(request.getAction());
-        
+
         // 优先使用独立意见，否则使用统一意见
         if (request.getTaskComments() != null && request.getTaskComments().containsKey(taskId)) {
             completeRequest.setComment(request.getTaskComments().get(taskId));
         } else {
             completeRequest.setComment(request.getComment());
         }
-        
+
         completeRequest.setVariables(request.getVariables());
 
-        // 调用现有的完成任务逻辑
-        completeTask(completeRequest, userId, userName);
+        // 调用现有的完成任务逻辑（跳过单任务通知，由外层合并发送）
+        completeTask(completeRequest, userId, userName, false);
     }
 
     /**

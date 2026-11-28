@@ -1,6 +1,8 @@
-import { sm4 } from 'sm-crypto'
-import sm2 from 'sm-crypto/src/sm2/index.js'
-import sm2Sm3 from 'sm-crypto/src/sm2/sm3.js'
+import { sm2, sm3, sm4 } from 'sm-crypto'
+// F4：改用 sm-crypto 公开入口。公开 sm3() 返回 hex（内部原始函数返回字节数组），
+// 经 hexToBytes 转换后与原深路径导入字节级等价，MAC 派生结果不变。
+import request from '@/api/request'
+import { ENDPOINT_CLIENT_KEY } from '@/constants'
 
 const MAC_BINDING_DEFAULT = 'big-encrypt-etm-v1'
 const SM4_ALG_DEFAULT = 'SM4/CBC/PKCS7Padding'
@@ -23,9 +25,6 @@ const RENEW_AHEAD_MS = 10 * 60 * 1000
 let runtimeKeys = null
 let runtimeAlg = null
 let runtimeMacBinding = null
-/** 服务端 SM2 公钥（X.509 Base64），用于校验响应签名 */
-let runtimeSm2PublicKey = null
-let runtimeSm2KeyId = null
 /** 服务端 SM2 公钥的裸公钥点 hex 缓存（04||X||Y），避免每次验签都重新解析 DER */
 let runtimeSm2RawPointHex = null
 
@@ -77,7 +76,8 @@ function randomBytes(n) {
 
 function resolveMacKeyBytes(sm4KeyBytes, keyId) {
   const binding = runtimeMacBinding || MAC_BINDING_DEFAULT
-  const salt = sm2Sm3.sm3(Array.from(utf8ToBytes(binding + '|' + keyId)))
+  // 公开入口 sm3() 返回 hex，与内部原始函数的字节数组输出等价
+  const salt = hexToBytes(sm3(utf8ToBytes(binding + '|' + keyId)))
   const macKey = new Uint8Array(salt.length + sm4KeyBytes.length)
   macKey.set(salt, 0)
   macKey.set(sm4KeyBytes, salt.length)
@@ -86,13 +86,10 @@ function resolveMacKeyBytes(sm4KeyBytes, keyId) {
 
 function computeMacBase64(alg, keyId, cipherBase64, sm4KeyBytes) {
   const macKeyBytes = resolveMacKeyBytes(sm4KeyBytes, keyId)
-  const binding = runtimeMacBinding || MAC_BINDING_DEFAULT
   const macPayload = alg + '|' + keyId + '|' + cipherBase64
-  const macArr = sm2Sm3.hmac(
-    Array.from(utf8ToBytes(macPayload)),
-    Array.from(macKeyBytes)
-  )
-  return bytesToBase64(macArr)
+  // 公开入口的 hmac 模式：sm3(payload, { mode: 'hmac', key })，返回 hex，转回字节后 Base64
+  const macHex = sm3(utf8ToBytes(macPayload), { mode: 'hmac', key: Array.from(macKeyBytes) })
+  return bytesToBase64(hexToBytes(macHex))
 }
 
 export function initCryptoConfig(config) {
@@ -101,7 +98,7 @@ export function initCryptoConfig(config) {
   runtimeAlg = config.sm4Alg || SM4_ALG_DEFAULT
   runtimeMacBinding = config.macBinding || MAC_BINDING_DEFAULT
   if (config.sm2PublicKey) {
-    setServerSm2PublicKey(config.sm2PublicKey, config.sm2KeyId)
+    setServerSm2PublicKey(config.sm2PublicKey)
   }
   if (typeof window !== 'undefined') {
     try {
@@ -123,12 +120,11 @@ export function loadCryptoConfigFromCache() {
     const a = sessionStorage.getItem('crypto_alg')
     const b = sessionStorage.getItem('crypto_binding')
     const pk = sessionStorage.getItem('crypto_sm2_public_key')
-    const kid = sessionStorage.getItem('crypto_sm2_key_id')
     if (k) {
       runtimeKeys = JSON.parse(k)
       runtimeAlg = a || SM4_ALG_DEFAULT
       runtimeMacBinding = b || MAC_BINDING_DEFAULT
-      if (pk) setServerSm2PublicKey(pk, kid)
+      if (pk) setServerSm2PublicKey(pk)
       return true
     }
   } catch (e) {}
@@ -153,10 +149,8 @@ function getSm4KeyBytes(keyId) {
  * SM2/P-256 的 SubjectPublicKeyInfo 末尾固定是 65 字节的未压缩点，
  * 直接取尾部即可，无需引入 ASN.1 解析库。
  */
-function setServerSm2PublicKey(x509Base64, keyId) {
+function setServerSm2PublicKey(x509Base64) {
   if (!x509Base64) return
-  runtimeSm2PublicKey = x509Base64
-  runtimeSm2KeyId = keyId || null
   try {
     const der = base64ToBytes(x509Base64.trim())
     const point = der.subarray(der.length - 65)
@@ -273,21 +267,17 @@ export function ensureClientKeyPair() {
  * @param {boolean} force 为 true 时忽略本地已有 clientKeyId 强制重新登记（过期/失效后使用）
  * @returns {Promise<string|null>} 服务端签发的 clientKeyId
  */
-export async function registerClientKey(endpoint = '/crypto/sm2/client-key', force = false) {
+export async function registerClientKey(endpoint = ENDPOINT_CLIENT_KEY, force = false) {
   const key = ensureClientKeyPair()
   if (!force && key.clientKeyId && isClientKeyValid()) {
     return key.clientKeyId
   }
   try {
-    const resp = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ publicKey: key.publicKey })
-    })
-    if (!resp.ok) return null
-    const body = await resp.json()
-    const clientKeyId = body?.data?.clientKeyId
-    const expiresIn = Number(body?.data?.expiresIn || 0)
+    // F11：裸 fetch 改走统一 axios 实例。登记端点是加密引导接口（先有客户端密钥才有加密信封），
+    // 必须 _skipEncrypt 跳过加密拦截器，且该端点也在 request.js 的加密跳过白名单内
+    const res = await request.post(endpoint, { publicKey: key.publicKey }, { _skipEncrypt: true })
+    const clientKeyId = res?.data?.clientKeyId
+    const expiresIn = Number(res?.data?.expiresIn || 0)
     const expireAt = expiresIn > 0 ? Date.now() + expiresIn * 1000 : 0
     if (clientKeyId) persistClientKeyId(clientKeyId, expireAt)
     return clientKeyId || null
@@ -305,7 +295,7 @@ export async function registerClientKey(endpoint = '/crypto/sm2/client-key', for
  *
  * @returns {Promise<string|null>} 有效的 clientKeyId
  */
-export async function ensureClientKeyRegistered(endpoint = '/crypto/sm2/client-key') {
+export async function ensureClientKeyRegistered(endpoint = ENDPOINT_CLIENT_KEY) {
   const key = ensureClientKeyPair()
   if (isClientKeyValid()) {
     return key.clientKeyId

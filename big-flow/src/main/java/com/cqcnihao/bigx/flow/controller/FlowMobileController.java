@@ -132,18 +132,18 @@ public class FlowMobileController extends BaseController {
     @Operation(summary = "移动端待办列表", description = "分页获取待办任务，包含流程标题等移动端友好信息")
     @SaCheckPermission("flow:task:pending")
     public Result<Map<String, Object>> todoList(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int pageNum,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int pageSize,
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
+            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int size,
             @Parameter(description = "办理人") @RequestParam String assignee) {
-        log.info("移动端待办列表: pageNum={}, pageSize={}, assignee={}", pageNum, pageSize, assignee);
+        log.info("移动端待办列表: current={}, size={}, assignee={}", current, size, assignee);
         assertUserIdMatch(assignee);
 
         // 限制分页上限
-        if (pageSize > 200) {
-            pageSize = 200;
+        if (size > 200) {
+            size = 200;
         }
 
-        IPage<FlowTask> page = flowTaskService.pagePendingTasks(pageNum, pageSize, assignee);
+        IPage<FlowTask> page = flowTaskService.pagePendingTasks(current, size, assignee);
 
         // 批量查询流程实例（避免 N+1）
         List<FlowTask> records = page.getRecords();

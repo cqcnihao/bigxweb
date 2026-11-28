@@ -1,7 +1,16 @@
 ﻿import axios from 'axios'
-import { ElMessage } from 'element-plus'
 import router from '@/router'
 import smCrypto from '@/utils/smCrypto'
+import {
+  ERROR_CODE_CLIENT_KEY_INVALID,
+  ERROR_CODE_UNAUTHORIZED,
+  ERROR_CODE_FORBIDDEN,
+  ERROR_CODE_TOO_MANY_REQUESTS,
+  ENDPOINT_CLIENT_KEY,
+  ENCRYPT_BOOTSTRAP_ENDPOINTS,
+  STORAGE_KEY_TOKEN,
+  STORAGE_KEY_USER_INFO
+} from '@/constants'
 
 const request = axios.create({
   baseURL: '',
@@ -14,6 +23,8 @@ function isEncryptable(config) {
   if (!config.data) return false
   if (config._skipEncrypt) return false
   if (config.headers && config.headers['X-Encrypted'] === 'true') return false
+  // 加密引导端点（拉取服务端公钥/登记客户端密钥）是建立加密信封的前提，跳过加密避免死循环
+  if (ENCRYPT_BOOTSTRAP_ENDPOINTS.some(endpoint => (config.url || '').endsWith(endpoint))) return false
   return true
 }
 
@@ -42,7 +53,7 @@ async function ensureClientKey() {
 
 function applyAuthHeader(config) {
   config.headers = config.headers || {}
-  const token = localStorage.getItem('token')
+  const token = localStorage.getItem(STORAGE_KEY_TOKEN)
   if (token) {
     config.headers['Authorization'] = token
   }
@@ -152,10 +163,10 @@ request.interceptors.response.use(
         // 客户端密钥失效自愈：服务端查不到登记公钥（Redis 重启/密钥过期清理）时会以
         // CRY-4003 拒绝所有加密请求，而前端本地有效期未过不会主动续期，陷入死锁。
         // 这里强制重新登记一次并原样重试；仅重试一次（_smRetried），避免异常时形成循环
-        if (code === 'CRY-4003' && !response.config._smRetried) {
+        if (code === ERROR_CODE_CLIENT_KEY_INVALID && !response.config._smRetried) {
           response.config._smRetried = true
           try {
-            await smCrypto.registerClientKey('/crypto/sm2/client-key', true)
+            await smCrypto.registerClientKey(ENDPOINT_CLIENT_KEY, true)
           } catch (e) {
             console.warn('[SM2] 签名被拒后重新登记失败:', e)
           }
@@ -165,16 +176,16 @@ request.interceptors.response.use(
           }
           return request(response.config)
         }
-        if (code === '401') {
-          localStorage.removeItem('token')
-          localStorage.removeItem('userInfo')
+        if (code === ERROR_CODE_UNAUTHORIZED) {
+          localStorage.removeItem(STORAGE_KEY_TOKEN)
+          localStorage.removeItem(STORAGE_KEY_USER_INFO)
           if (router.currentRoute.value.path !== '/login') {
             ElMessage.error('登录已过期，请重新登录')
             router.push('/login')
           }
-        } else if (code === '403') {
+        } else if (code === ERROR_CODE_FORBIDDEN) {
           ElMessage.error(msg)
-        } else if (code === '429') {
+        } else if (code === ERROR_CODE_TOO_MANY_REQUESTS) {
           ElMessage.warning(msg)
         } else {
           ElMessage.error(msg)
@@ -189,8 +200,8 @@ request.interceptors.response.use(
     const data = error.response?.data
     const msg = data?.message || error.message || '网络异常'
     if (status === 401) {
-      localStorage.removeItem('token')
-      localStorage.removeItem('userInfo')
+      localStorage.removeItem(STORAGE_KEY_TOKEN)
+      localStorage.removeItem(STORAGE_KEY_USER_INFO)
       if (router.currentRoute.value.path !== '/login') {
         ElMessage.error('未登录或登录已过期')
         router.push('/login')

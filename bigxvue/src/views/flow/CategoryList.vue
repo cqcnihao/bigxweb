@@ -47,7 +47,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { Plus } from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import { getCategoryList, createCategory, updateCategory, deleteCategory, updateCategoryStatus } from '@/api/flow'
 
 const loading = ref(false)

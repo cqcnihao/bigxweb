@@ -16,13 +16,13 @@ public interface FlowSlaConfigService extends IRepository<FlowSlaConfig> {
     /**
      * 分页查询 SLA 配置
      *
-     * @param pageNum          页码
-     * @param pageSize         每页大小
+     * @param current          页码
+     * @param size         每页大小
      * @param flowDefinitionId 流程定义ID
      * @param enabled          是否启用
      * @return 分页结果
      */
-    IPage<FlowSlaConfig> pageConfigs(int pageNum, int pageSize, Long flowDefinitionId, Integer enabled);
+    IPage<FlowSlaConfig> pageConfigs(int current, int size, Long flowDefinitionId, Integer enabled);
 
     /**
      * 查询指定流程定义的全部 SLA 配置

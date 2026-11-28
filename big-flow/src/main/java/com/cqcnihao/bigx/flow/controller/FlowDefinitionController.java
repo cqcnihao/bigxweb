@@ -59,15 +59,15 @@ public class FlowDefinitionController extends BaseController {
     @Operation(summary = "分页查询流程定义", description = "支持分页的流程定义列表查询")
     @SaCheckPermission("flow:definition:list")
     public Result<IPage<FlowDefinition>> page(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int pageNum,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int pageSize,
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
+            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int size,
             @Parameter(description = "流程名称") @RequestParam(required = false) String flowName,
             @Parameter(description = "流程分类") @RequestParam(required = false) String category,
             @Parameter(description = "状态") @RequestParam(required = false) Integer status) {
 
-        log.info("分页查询流程定义: pageNum={}, pageSize={}, flowName={}, category={}, status={}",
-                pageNum, pageSize, flowName, category, status);
-        IPage<FlowDefinition> page = flowDefinitionService.page(pageNum, pageSize, flowName, category, status);
+        log.info("分页查询流程定义: current={}, size={}, flowName={}, category={}, status={}",
+                current, size, flowName, category, status);
+        IPage<FlowDefinition> page = flowDefinitionService.page(current, size, flowName, category, status);
         return Result.success(page);
     }
 

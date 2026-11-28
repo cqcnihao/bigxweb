@@ -56,8 +56,8 @@ public class FlowApprovalTemplateServiceImpl
     private static final int MAX_PAGE_SIZE = 200;
 
     @Override
-    public IPage<FlowApprovalTemplate> pageTemplates(int pageNum, int pageSize, String templateName, String category) {
-        pageSize = Math.min(pageSize, MAX_PAGE_SIZE);
+    public IPage<FlowApprovalTemplate> pageTemplates(int current, int size, String templateName, String category) {
+        size = Math.min(size, MAX_PAGE_SIZE);
         LambdaQueryWrapper<FlowApprovalTemplate> wrapper = new LambdaQueryWrapper<>();
         if (templateName != null && !templateName.isBlank()) {
             wrapper.like(FlowApprovalTemplate::getTemplateName, templateName);
@@ -67,7 +67,7 @@ public class FlowApprovalTemplateServiceImpl
         }
         wrapper.orderByAsc(FlowApprovalTemplate::getSortOrder)
                 .orderByDesc(FlowApprovalTemplate::getCreateTime);
-        return page(new Page<>(pageNum, pageSize), wrapper);
+        return page(new Page<>(current, size), wrapper);
     }
 
     @Override

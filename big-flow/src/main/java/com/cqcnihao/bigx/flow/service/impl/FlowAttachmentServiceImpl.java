@@ -117,7 +117,8 @@ public class FlowAttachmentServiceImpl extends AbstractRepository<FlowAttachment
 
         } catch (IOException e) {
             log.error("附件上传失败", e);
-            throw new BusinessException("500", "附件上传失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "附件上传失败，请稍后重试");
         }
     }
 
@@ -141,7 +142,8 @@ public class FlowAttachmentServiceImpl extends AbstractRepository<FlowAttachment
             return Files.readAllBytes(filePath);
         } catch (IOException e) {
             log.error("附件下载失败: attachmentId={}", attachmentId, e);
-            throw new BusinessException("500", "附件下载失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "附件下载失败，请稍后重试");
         }
     }
 

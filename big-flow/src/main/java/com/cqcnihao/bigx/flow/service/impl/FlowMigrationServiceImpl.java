@@ -140,7 +140,9 @@ public class FlowMigrationServiceImpl implements FlowMigrationService {
             }
 
         } catch (Exception e) {
-            throw new BusinessException("500", "解析导入数据失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            log.error("解析导入数据失败", e);
+            throw new BusinessException("500", "解析导入数据失败，请稍后重试");
         }
 
         result.put("successCount", successCount);
@@ -281,7 +283,7 @@ public class FlowMigrationServiceImpl implements FlowMigrationService {
     }
 
     @Override
-    public Map<String, Object> listArchivedInstances(int pageNum, int pageSize, String keyword) {
+    public Map<String, Object> listArchivedInstances(int current, int size, String keyword) {
         Map<String, Object> result = new LinkedHashMap<>();
         
         // 查询已归档的实例（archived=1）
@@ -298,13 +300,13 @@ public class FlowMigrationServiceImpl implements FlowMigrationService {
         
         // 分页查询
         com.baomidou.mybatisplus.extension.plugins.pagination.Page<FlowInstance> page = 
-            new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(pageNum, pageSize);
+            new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(current, size);
         com.baomidou.mybatisplus.core.metadata.IPage<FlowInstance> pageResult = 
             flowInstanceMapper.selectPage(page, wrapper);
         
         result.put("total", pageResult.getTotal());
-        result.put("pageNum", pageNum);
-        result.put("pageSize", pageSize);
+        result.put("current", current);
+        result.put("size", size);
         result.put("pages", pageResult.getPages());
         result.put("records", pageResult.getRecords());
         

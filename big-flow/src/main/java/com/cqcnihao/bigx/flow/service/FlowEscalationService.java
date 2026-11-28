@@ -13,7 +13,7 @@ public interface FlowEscalationService {
     /**
      * 分页查询升级规则
      */
-    IPage<FlowEscalation> page(int pageNum, int pageSize, String keyword, Integer status);
+    IPage<FlowEscalation> page(int current, int size, String keyword, Integer status);
 
     /**
      * 根据ID查询升级规则

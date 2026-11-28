@@ -15,12 +15,12 @@ public interface FlowNotificationMessageService extends IRepository<FlowNotifica
      * 分页查询用户通知
      *
      * @param userId   用户ID
-     * @param pageNum  页码
-     * @param pageSize 每页大小
+     * @param current  页码
+     * @param size 每页大小
      * @param type     通知类型（可选）
      * @return 分页结果
      */
-    IPage<FlowNotification> pageByUser(String userId, int pageNum, int pageSize, String type);
+    IPage<FlowNotification> pageByUser(String userId, int current, int size, String type);
 
     /**
      * 标记通知为已读

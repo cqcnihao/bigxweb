@@ -5,7 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 import java.util.function.Supplier;
 
 /**
@@ -44,7 +44,7 @@ public class DistributedLockService {
         String token = String.valueOf(System.currentTimeMillis());
 
         Boolean acquired = redisTemplate.opsForValue()
-                .setIfAbsent(key, token, timeoutSeconds, TimeUnit.SECONDS);
+                .setIfAbsent(key, token, Duration.ofSeconds(timeoutSeconds));
 
         if (Boolean.TRUE.equals(acquired)) {
             log.debug("获取分布式锁成功: key={}", lockKey);

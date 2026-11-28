@@ -36,8 +36,8 @@
           <el-pagination
             small
             layout="prev, pager, next, total"
-            :current-page="typePage.pageNum"
-            :page-size="typePage.pageSize"
+            :current-page="typePage.current"
+            :page-size="typePage.size"
             :total="typePage.total"
             @current-change="onTypePageChange"
           />
@@ -103,8 +103,8 @@
             <el-pagination
               small
               layout="total, sizes, prev, pager, next, jumper"
-              :current-page="dataPage.pageNum"
-              :page-size="dataPage.pageSize"
+              :current-page="dataPage.current"
+              :page-size="dataPage.size"
               :page-sizes="[5, 10, 20, 50]"
               :total="dataPage.total"
               @current-change="onDataPageChange"
@@ -234,9 +234,8 @@
 <script setup>
 import { ref, computed, onMounted, reactive } from 'vue'
 import { Plus, Edit, Delete, Refresh, Search } from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  getAllDictWithType, listDictData, getDictItems,
+  getDictItems,
   createDictType, updateDictType, deleteDictType,
   createDictData, updateDictData, deleteDictData,
   refreshDictCache, pageDictType, pageDictData, getDictTranslations
@@ -255,8 +254,8 @@ const typeKeyword = ref('')
 const dataKeyword = ref('')
 const dataStatus = ref(null)
 
-const typePage = reactive({ pageNum: 1, pageSize: 10, total: 0 })
-const dataPage = reactive({ pageNum: 1, pageSize: 10, total: 0 })
+const typePage = reactive({ current: 1, size: 10, total: 0 })
+const dataPage = reactive({ current: 1, size: 10, total: 0 })
 const LANG_LABEL = {
   'en-US': 'English',
   'ja-JP': '日本語',
@@ -300,12 +299,12 @@ const activeTypeObj = computed(() =>
 async function loadTypes() {
   loadingTypes.value = true
   try {
-    const res = await pageDictType(typePage.pageNum, typePage.pageSize, typeKeyword.value || null)
+    const res = await pageDictType(typePage.current, typePage.size, typeKeyword.value || null)
     dictTypes.value = res.data?.records || []
     typePage.total = res.data?.total || 0
     if (dictTypes.value.length > 0 && !activeType.value) {
       activeType.value = dictTypes.value[0].dictCode
-      dataPage.pageNum = 1
+      dataPage.current = 1
       dataKeyword.value = ''
       dataStatus.value = null
       await loadData()
@@ -320,7 +319,7 @@ async function loadData() {
   if (!activeType.value) return
   loadingData.value = true
   try {
-    const res = await pageDictData(activeType.value, dataPage.pageNum, dataPage.pageSize, dataKeyword.value || null, dataStatus.value)
+    const res = await pageDictData(activeType.value, dataPage.current, dataPage.size, dataKeyword.value || null, dataStatus.value)
     dictDataList.value = res.data?.records || []
     dataPage.total = res.data?.total || 0
     await loadTranslations()
@@ -328,11 +327,11 @@ async function loadData() {
   finally { loadingData.value = false }
 }
 
-function onTypeSearch() { typePage.pageNum = 1; loadTypes() }
-function onTypePageChange(p) { typePage.pageNum = p; loadTypes() }
-function onDataSearch() { dataPage.pageNum = 1; loadData() }
-function onDataPageChange(p) { dataPage.pageNum = p; loadData() }
-function onDataSizeChange(s) { dataPage.pageSize = s; dataPage.pageNum = 1; loadData() }
+function onTypeSearch() { typePage.current = 1; loadTypes() }
+function onTypePageChange(p) { typePage.current = p; loadTypes() }
+function onDataSearch() { dataPage.current = 1; loadData() }
+function onDataPageChange(p) { dataPage.current = p; loadData() }
+function onDataSizeChange(s) { dataPage.size = s; dataPage.current = 1; loadData() }
 
 async function loadTranslations() {
   if (currentLang.value === 'zh-CN') {
@@ -342,7 +341,6 @@ async function loadTranslations() {
   try {
     const res = await getDictItems(activeType.value)
     const list = res.data || []
-    const langCode = currentLang.value
     const translated = {}
     for (const item of list) {
       if (item.label) translated[item.itemCode] = item.label

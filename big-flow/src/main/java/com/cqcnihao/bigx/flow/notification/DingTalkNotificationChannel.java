@@ -29,7 +29,12 @@ public class DingTalkNotificationChannel implements NotificationChannel {
     @Value("${flow.notification.dingtalk.agent-id:}")
     private String agentId;
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final RestTemplate restTemplate;
+
+    /** P1-6：改为构造注入统一配置的超时 RestTemplate，替代各自 new RestTemplate() */
+    public DingTalkNotificationChannel(RestTemplate notificationRestTemplate) {
+        this.restTemplate = notificationRestTemplate;
+    }
 
     private static final String TOKEN_URL = "https://oapi.dingtalk.com/gettoken?appkey=%s&appsecret=%s";
     private static final String SEND_URL = "https://oapi.dingtalk.com/topapi/message/corpconversation/asyncsend_v2?access_token=%s";

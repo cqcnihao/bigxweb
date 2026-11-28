@@ -76,8 +76,8 @@ public class FlowEscalationServiceImpl extends AbstractRepository<FlowEscalation
     private FlowNotificationService notificationService;
 
     @Override
-    public IPage<FlowEscalation> page(int pageNum, int pageSize, String keyword, Integer status) {
-        Page<FlowEscalation> page = new Page<>(pageNum, pageSize);
+    public IPage<FlowEscalation> page(int current, int size, String keyword, Integer status) {
+        Page<FlowEscalation> page = new Page<>(current, size);
         LambdaQueryWrapper<FlowEscalation> wrapper = new LambdaQueryWrapper<>();
 
         if (keyword != null && !keyword.isEmpty()) {

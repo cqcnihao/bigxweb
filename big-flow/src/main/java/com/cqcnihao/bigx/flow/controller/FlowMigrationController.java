@@ -92,11 +92,11 @@ public class FlowMigrationController extends BaseController {
     @Operation(summary = "查询已归档实例", description = "分页查询已归档的流程实例")
     @SaCheckPermission("flow:migration:list")
     public Result<Map<String, Object>> listArchivedInstances(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int pageNum,
-            @Parameter(description = "每页数量") @RequestParam(defaultValue = "10") int pageSize,
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
+            @Parameter(description = "每页数量") @RequestParam(defaultValue = "10") int size,
             @Parameter(description = "关键词") @RequestParam(required = false) String keyword) {
-        log.info("查询已归档实例: pageNum={}, pageSize={}", pageNum, pageSize);
-        return Result.success(flowMigrationService.listArchivedInstances(pageNum, pageSize, keyword));
+        log.info("查询已归档实例: current={}, size={}", current, size);
+        return Result.success(flowMigrationService.listArchivedInstances(current, size, keyword));
     }
 
     @PostMapping("/restore/{instanceId}")

@@ -32,8 +32,8 @@ public class BizOrderController extends BaseController {
     @GetMapping("/page")
     @SaCheckPermission("business:order:view")
     public Result<IPage<BizOrder>> page(
-            @RequestParam(defaultValue = "1") long current,
-            @RequestParam(defaultValue = "10") long size,
+            @RequestParam(value = "current", defaultValue = "1") long current,
+            @RequestParam(value = "size", defaultValue = "10") long size,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Integer status) {
         return Result.success(orderService.page(current, size, keyword, status));

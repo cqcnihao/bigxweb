@@ -30,22 +30,22 @@ public interface FlowTaskService extends IRepository<FlowTask> {
     /**
      * 分页查询待办任务列表
      * 
-     * @param pageNum 页码（从1开始）
-     * @param pageSize 每页大小
+     * @param current 页码（从1开始）
+     * @param size 每页大小
      * @param assignee 办理人
      * @return 分页结果
      */
-    IPage<FlowTask> pagePendingTasks(int pageNum, int pageSize, String assignee);
+    IPage<FlowTask> pagePendingTasks(int current, int size, String assignee);
 
     /**
      * 分页查询已办任务列表
      * 
-     * @param pageNum 页码（从1开始）
-     * @param pageSize 每页大小
+     * @param current 页码（从1开始）
+     * @param size 每页大小
      * @param assignee 办理人
      * @return 分页结果
      */
-    IPage<FlowTask> pageCompletedTasks(int pageNum, int pageSize, String assignee);
+    IPage<FlowTask> pageCompletedTasks(int current, int size, String assignee);
 
     /**
      * 查询可拾取任务列表（候选用户/候选组）
@@ -58,12 +58,12 @@ public interface FlowTaskService extends IRepository<FlowTask> {
     /**
      * 分页查询可拾取任务列表（候选用户/候选组）
      *
-     * @param pageNum 页码（从1开始）
-     * @param pageSize 每页大小
+     * @param current 页码（从1开始）
+     * @param size 每页大小
      * @param userId 用户ID
      * @return 分页结果
      */
-    IPage<FlowTask> pageClaimableTasks(int pageNum, int pageSize, String userId);
+    IPage<FlowTask> pageClaimableTasks(int current, int size, String userId);
 
     /**
      * 查询已办任务列表

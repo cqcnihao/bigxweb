@@ -14,6 +14,8 @@
     <url>http://maven.apache.org</url>
 
 
+    <!-- TODO（A5，暂不实施）：按需拆分为 utils-core（纯工具）与 utils-web（web/minio/captcha 等带 Web 上下文的工具），
+         避免引用方被迫背上传递依赖；拆分前需逐一梳理下游模块对本模块传递依赖的隐式依赖 -->
     <dependencies>
         <!-- Spring Web 依赖（RedisCacheConfig、TraceIdInterceptor 需要） -->
         <dependency>
@@ -100,22 +102,8 @@
             <artifactId>mybatis-plus-annotation</artifactId>
         </dependency>
 
-        <!-- EasyPoi核心基础依赖 -->
-        <dependency>
-            <groupId>cn.afterturn</groupId>
-            <artifactId>easypoi-base</artifactId>
-        </dependency>
-        <!-- EasyPoi web层适配依赖 -->
-        <dependency>
-            <groupId>cn.afterturn</groupId>
-            <artifactId>easypoi-web</artifactId>
-        </dependency>
-
-        <!-- mzt-biz-log 核心依赖，适配Spring Boot 3.x -->
-        <dependency>
-            <groupId>io.github.mouzt</groupId>
-            <artifactId>bizlog-sdk</artifactId>
-        </dependency>
+        <!-- EasyPoi / bizlog-sdk 已移除：全仓无任何 Java 代码 import（cn.afterturn / com.mzt），
+             属明显未使用依赖（A5 保守清理）。若后续需要，请在新模块中按需显式引入 -->
 
         <!-- Validation 核心依赖（关键，参数校验） -->
         <dependency>
@@ -167,18 +155,8 @@
             <artifactId>commons-io</artifactId>
         </dependency>
 
-        <!-- 热部署 -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-devtools</artifactId>
-            <optional>true</optional>
-        </dependency>
-
-        <dependency>
-            <groupId>com.github.gavlyukovskiy</groupId>
-            <artifactId>p6spy-spring-boot-starter</artifactId>
-            <optional>true</optional>
-        </dependency>
+        <!-- devtools 已移除：热部署属开发期工具，不应进入被下游依赖的公共模块（A5） -->
+        <!-- p6spy-spring-boot-starter 已移除：big-web-common 自行声明并统一配置，big-utils 代码零引用（A5） -->
 
         <!-- 系统硬件信息采集核心依赖 -->
         <dependency>
@@ -191,11 +169,7 @@
             <artifactId>istack-commons-runtime</artifactId>
         </dependency>
 
-        <dependency>
-            <groupId>com.yomahub</groupId>
-            <artifactId>liteflow-spring-boot-starter</artifactId>
-            <optional>true</optional>
-        </dependency>
+        <!-- liteflow-spring-boot-starter 已移除：全仓无 Java/配置引用（A5 保守清理） -->
 
         <dependency>
             <groupId>com.baomidou</groupId>
@@ -269,32 +243,7 @@
 
 <build>
   <plugins>
-    <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-compiler-plugin</artifactId>
-        <configuration>
-            <source>21</source>
-            <target>21</target>
-            <annotationProcessorPaths>
-                <path>
-                    <groupId>org.mapstruct</groupId>
-                    <artifactId>mapstruct-processor</artifactId>
-                    <version>1.5.3.Final</version>
-                </path>
-                <path>
-                    <groupId>org.projectlombok</groupId>
-                    <artifactId>lombok</artifactId>
-                    <version>1.18.48</version>
-                </path>
-                <!-- This is needed when using Lombok 1.18.16  1.18.48 and above -->
-                <path>
-                    <groupId>org.projectlombok</groupId>
-                    <artifactId>lombok-mapstruct-binding</artifactId>
-                    <version>0.2.0</version>
-                </path>
-            </annotationProcessorPaths>
-        </configuration>
-    </plugin>
+    <!-- 编译器 annotationProcessorPaths（lombok/mapstruct/binding）统一由根 pom pluginManagement 提供，不再重复声明 -->
   </plugins>
 
 <resources>

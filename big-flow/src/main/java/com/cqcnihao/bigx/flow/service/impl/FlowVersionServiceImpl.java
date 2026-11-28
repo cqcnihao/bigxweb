@@ -174,7 +174,8 @@ public class FlowVersionServiceImpl extends AbstractRepository<FlowVersionMapper
 
         } catch (Exception e) {
             log.error("发布版本失败: flowDefinitionId={}", flowDefinitionId, e);
-            throw new BusinessException("500", "发布版本失败: " + e.getMessage());
+            // S11：内部异常细节只进日志，客户端返回固定业务文案
+            throw new BusinessException("500", "发布版本失败，请稍后重试");
         }
     }
 

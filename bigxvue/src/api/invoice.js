@@ -1,12 +1,7 @@
 import request from './request'
 
 export function getInvoicePage(params) {
-  const mapped = {
-    current: params.pageNum ?? 1,
-    size: params.pageSize ?? 10,
-    keyword: params.name || params.keyword || undefined
-  }
-  return request.get('/api/invoice/page', { params: mapped })
+  return request.get('/api/invoice/page', { params })
 }
 
 export function getInvoiceById(id) {

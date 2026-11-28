@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  backend:
+    name: Backend build (Maven)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # 编译 + 打包；测试大多依赖外部环境（Nacos/MySQL/Redis），CI 中跳过但保留编译验证
+      - name: Build with Maven
+        run: mvn -B verify -DskipTests
+
+      - name: Upload backend jars
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-jars
+          path: |
+            big-gateway/target/*.jar
+            big-auth/target/*.jar
+            big-business/target/*.jar
+            big-flow/target/*.jar
+            big-quartz/target/*.jar
+          if-no-files-found: ignore
+          retention-days: 7
+
+  frontend:
+    name: Frontend build (Vite)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bigxvue
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: bigxvue/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Upload dist
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: bigxvue/dist
+          if-no-files-found: error
+          retention-days: 7
