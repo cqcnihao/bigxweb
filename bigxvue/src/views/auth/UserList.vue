@@ -36,7 +36,6 @@
           <el-button v-if="authStore.hasPermission('auth:user:assignRole')" size="small" type="warning" link :icon="UserFilled" @click="openAssignDialog(row)">分配角色</el-button>
           <el-button v-if="authStore.hasPermission('auth:user:update')" size="small" type="info" link @click="handleResetPwd(row)">重置密码</el-button>
           <el-button v-if="authStore.hasPermission('auth:user:delete')" size="small" type="danger" link :icon="Delete" @click="handleDelete(row)">删除</el-button>
-          <el-button v-if="authStore.hasPermission('auth:kickout')" size="small" type="danger" link :icon="SwitchButton" @click="handleKickout(row)">踢下线</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -93,9 +92,9 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { Plus, Search, Refresh, Edit, Delete, UserFilled, SwitchButton } from '@element-plus/icons-vue'
+import { Plus, Search, Refresh, Edit, Delete, UserFilled } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
-import { getUserPage, createUser, updateUser, deleteUser, assignRoles, resetPassword, kickoutUser } from '@/api/user'
+import { getUserPage, createUser, updateUser, deleteUser, assignRoles, resetPassword } from '@/api/user'
 import { getRoleList } from '@/api/role'
 
 const authStore = useAuthStore()
@@ -183,16 +182,6 @@ async function handleResetPwd(row) {
     })
     await resetPassword(row.userId)
     ElMessage.success('密码已重置')
-  } catch (e) {}
-}
-
-async function handleKickout(row) {
-  try {
-    await ElMessageBox.confirm('确定将 ' + row.username + ' 踢下线吗？该用户当前会话将立即失效。', '踢人下线', {
-      confirmButtonText: '确定', cancelButtonText: '取消', type: 'warning'
-    })
-    await kickoutUser(row.userId)
-    ElMessage.success('已踢下线')
   } catch (e) {}
 }
 

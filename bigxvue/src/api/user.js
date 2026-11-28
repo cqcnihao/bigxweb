@@ -24,6 +24,3 @@ export function assignRoles(userId, roleIds) {
 export function resetPassword(userId) {
   return request.post('/auth/user/' + userId + '/reset-password')
 }
-export function kickoutUser(userId) {
-  return request.post('/auth/user/' + userId + '/kickout')
-}
