@@ -25,7 +25,7 @@ application-local.yml
 license/
 *.lic
 *.store
-/下游验证测试报告.md
+/docs/下游验证测试报告.md
 
 # 前端构建产物与依赖（禁止入库）
 node_modules/
