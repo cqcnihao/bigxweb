@@ -28,6 +28,8 @@ public class UserVO implements Serializable {
 
     private Long deptId;
 
+    private String deptName;
+
     private String tenantId;
 
     /** 0-禁用 1-启用 */

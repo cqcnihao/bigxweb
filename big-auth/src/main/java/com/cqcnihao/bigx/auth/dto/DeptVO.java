@@ -33,6 +33,9 @@ public class DeptVO implements Serializable {
 
     private Integer status;
 
+    /** 数据权限:1-全部 2-本部门 3-仅本人 */
+    private Integer dataScope;
+
     private LocalDateTime createTime;
 
     private List<DeptVO> children;

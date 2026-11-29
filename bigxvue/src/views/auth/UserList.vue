@@ -19,8 +19,8 @@
       <el-table-column prop="userId" label="ID" width="70" />
       <el-table-column prop="username" label="用户名" width="140" />
       <el-table-column prop="nickname" label="昵称" width="140" />
-      <el-table-column prop="deptId" label="部门" width="100">
-        <template #default="{ row }">{{ row.deptId ? 'Dept #' + row.deptId : '-' }}</template>
+      <el-table-column prop="deptName" label="部门" width="140">
+        <template #default="{ row }">{{ row.deptName || '-' }}</template>
       </el-table-column>
       <el-table-column prop="status" label="状态" width="90">
         <template #default="{ row }">
@@ -61,8 +61,16 @@
         <el-form-item v-if="!isEdit" label="密码">
           <el-input v-model="formData.password" type="password" show-password />
         </el-form-item>
-        <el-form-item label="部门ID">
-          <el-input-number v-model="formData.deptId" :min="0" style="width: 100%" />
+        <el-form-item label="部门">
+          <el-tree-select
+            v-model="formData.deptId"
+            :data="deptTree"
+            :props="{ value: 'deptId', label: 'deptName', children: 'children' }"
+            placeholder="选择部门（可空）"
+            clearable
+            check-strictly
+            style="width: 100%"
+          />
         </el-form-item>
         <el-form-item label="状态">
           <el-switch v-model="formData.status" :active-value="1" :inactive-value="0" />
@@ -96,6 +104,7 @@ import { Plus, Search, Refresh, Edit, Delete, UserFilled } from '@element-plus/i
 import { useAuthStore } from '@/stores/auth'
 import { getUserPage, createUser, updateUser, deleteUser, assignRoles, resetPassword } from '@/api/user'
 import { getRoleList } from '@/api/role'
+import { getDeptTree } from '@/api/dept'
 
 const authStore = useAuthStore()
 const loading = ref(false)
@@ -107,6 +116,17 @@ const dialogVisible = ref(false)
 const isEdit = ref(false)
 const submitting = ref(false)
 const formData = ref({ userId: null, username: '', nickname: '', password: '', deptId: null, status: 1 })
+const deptTree = ref([])
+let deptTreeLoaded = false
+
+async function loadDeptTree() {
+  if (deptTreeLoaded) return
+  try {
+    const res = await getDeptTree()
+    deptTree.value = res.data || []
+    deptTreeLoaded = true
+  } catch (e) {}
+}
 
 const assignVisible = ref(false)
 const currentUser = ref(null)
@@ -133,11 +153,12 @@ function resetQuery() {
 }
 
 function openDialog(row) {
+  loadDeptTree()
   isEdit.value = !!row
   if (row) {
     formData.value = {
       userId: row.userId, username: row.username, nickname: row.nickname,
-      password: '', deptId: row.deptId ?? null, status: row.status ?? 1
+      password: null, deptId: row.deptId ?? null, status: row.status ?? 1
     }
   } else {
     formData.value = { userId: null, username: '', nickname: '', password: '', deptId: null, status: 1 }
@@ -152,11 +173,15 @@ async function handleSubmit() {
   }
   submitting.value = true
   try {
+    const payload = { ...formData.value }
+    if (isEdit.value && (payload.password === null || payload.password === '')) {
+      delete payload.password
+    }
     if (isEdit.value) {
-      await updateUser(formData.value)
+      await updateUser(payload)
       ElMessage.success('更新成功')
     } else {
-      await createUser(formData.value)
+      await createUser(payload)
       ElMessage.success('新增成功')
     }
     dialogVisible.value = false
@@ -190,7 +215,7 @@ async function openAssignDialog(row) {
   selectedRoles.value = (row.roleIds || []).slice()
   try {
     const res = await getRoleList()
-    allRoles.value = (res.data || []).map(r => ({ value: r.roleId || r.id, label: r.roleName || r.name }))
+    allRoles.value = (res.data || []).map(r => ({ key: r.roleId, label: r.roleName }))
   } catch (e) {
     allRoles.value = []
   }
@@ -208,7 +233,10 @@ async function handleAssignRoles() {
   } catch (e) {} finally { submitting.value = false }
 }
 
-onMounted(loadData)
+onMounted(() => {
+  loadData()
+  loadDeptTree()
+})
 </script>
 
 <style scoped>

@@ -227,7 +227,7 @@ const routes = [
         path: 'quartz/log',
         name: 'QuartzLog',
         component: () => import('@/views/quartz/ExecutionLog.vue'),
-        meta: { title: '执行日志', icon: 'DocumentChecked', group: '调度中心', permission: 'quartz:job:list' }
+        meta: { title: '执行日志', icon: 'DocumentChecked', group: '调度中心', permission: 'quartz:log:list' }
       }
     ]
   },

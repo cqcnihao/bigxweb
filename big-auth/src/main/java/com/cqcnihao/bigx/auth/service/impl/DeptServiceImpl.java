@@ -116,6 +116,7 @@ public class DeptServiceImpl implements DeptService {
         dept.setEmail(dto.getEmail());
         dept.setSort(dto.getSort() == null ? 0 : dto.getSort());
         dept.setStatus(dto.getStatus() == null ? 1 : dto.getStatus());
+        dept.setDataScope(dto.getDataScope() == null ? 1 : dto.getDataScope());
     }
 
     private void checkDeptCodeUnique(String deptCode, Long excludeId) {
@@ -144,6 +145,7 @@ public class DeptServiceImpl implements DeptService {
         vo.setEmail(dept.getEmail());
         vo.setSort(dept.getSort());
         vo.setStatus(dept.getStatus());
+        vo.setDataScope(dept.getDataScope());
         vo.setCreateTime(dept.getCreateTime());
         return vo;
     }

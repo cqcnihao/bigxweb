@@ -16,13 +16,13 @@ public class AuthStpInterfaceImpl implements AuthStpInterface {
 
     @Override
     public List<String> loadRoles(Long userId) {
-        List<String> roles = userMapper.selectRoleCodesByUserId(userId);
+        List<String> roles = userMapper.selectAllRoleCodesByUserId(userId);
         return roles != null ? roles : Collections.emptyList();
     }
 
     @Override
     public List<String> loadPermissions(Long userId) {
-        List<String> perms = userMapper.selectPermissionCodesByUserId(userId);
+        List<String> perms = userMapper.selectAllPermissionCodesByUserId(userId);
         return perms != null ? perms : Collections.emptyList();
     }
 }

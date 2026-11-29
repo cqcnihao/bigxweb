@@ -6,9 +6,11 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cqcnihao.bigx.auth.dto.UserDTO;
 import com.cqcnihao.bigx.auth.dto.UserVO;
+import com.cqcnihao.bigx.auth.entity.SysDept;
 import com.cqcnihao.bigx.auth.entity.SysRole;
 import com.cqcnihao.bigx.auth.entity.SysUser;
 import com.cqcnihao.bigx.auth.entity.SysUserRole;
+import com.cqcnihao.bigx.auth.mapper.SysDeptMapper;
 import com.cqcnihao.bigx.auth.mapper.SysRoleMapper;
 import com.cqcnihao.bigx.auth.mapper.SysUserMapper;
 import com.cqcnihao.bigx.auth.mapper.SysUserRoleMapper;
@@ -57,6 +59,7 @@ public class UserServiceImpl implements UserService {
     private final SysUserMapper userMapper;
     private final SysRoleMapper roleMapper;
     private final SysUserRoleMapper userRoleMapper;
+    private final SysDeptMapper deptMapper;
 
     @Override
     public IPage<UserVO> page(long current, long size, String keyword) {
@@ -70,7 +73,12 @@ public class UserServiceImpl implements UserService {
         List<UserVO> vos = page.getRecords().stream().map(this::toVO).toList();
         Map<Long, List<Long>> roleMap = loadRoleIdsByUserIds(
                 vos.stream().map(UserVO::getUserId).toList());
-        vos.forEach(vo -> vo.setRoleIds(roleMap.getOrDefault(vo.getUserId(), List.of())));
+        Map<Long, String> deptMap = loadDeptNamesByDeptIds(
+                vos.stream().map(UserVO::getDeptId).filter(Objects::nonNull).distinct().toList());
+        vos.forEach(vo -> {
+            vo.setRoleIds(roleMap.getOrDefault(vo.getUserId(), List.of()));
+            vo.setDeptName(deptMap.get(vo.getDeptId()));
+        });
         Page<UserVO> result = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
         result.setRecords(vos);
         return result;
@@ -82,7 +90,7 @@ public class UserServiceImpl implements UserService {
         if (user == null) {
             throw new BusinessException("404", "用户不存在");
         }
-        return attachRoleIds(toVO(user));
+        return attachRoleIdsAndDept(toVO(user));
     }
 
     @Override
@@ -92,13 +100,17 @@ public class UserServiceImpl implements UserService {
         if (count != null && count > 0) {
             throw new BusinessException("400", "用户名已存在");
         }
-        if (!StringUtils.hasText(dto.getPassword())) {
+        String password = dto.getPassword() == null ? null : dto.getPassword().trim();
+        if (!StringUtils.hasText(password)) {
             throw new BusinessException("400", "初始密码不能为空");
+        }
+        if (password.length() < 4 || password.length() > 128) {
+            throw new BusinessException("400", "密码长度 4-128 位");
         }
         SysUser user = new SysUser();
         user.setUsername(dto.getUsername());
         user.setNickname(dto.getNickname());
-        user.setPassword(BCrypt.hashpw(dto.getPassword(), BCrypt.gensalt()));
+        user.setPassword(BCrypt.hashpw(password, BCrypt.gensalt()));
         user.setEmail(dto.getEmail());
         user.setPhone(dto.getPhone());
         user.setDeptId(dto.getDeptId());
@@ -107,7 +119,7 @@ public class UserServiceImpl implements UserService {
         user.setTenantId("default");
         userMapper.insert(user);
         log.info("新增用户 {} (id={})", user.getUsername(), user.getId());
-        return toVO(user);
+        return attachDeptName(toVO(user));
     }
 
     @Override
@@ -123,8 +135,12 @@ public class UserServiceImpl implements UserService {
         if (StringUtils.hasText(dto.getNickname())) {
             user.setNickname(dto.getNickname());
         }
-        if (StringUtils.hasText(dto.getPassword())) {
-            user.setPassword(BCrypt.hashpw(dto.getPassword(), BCrypt.gensalt()));
+        String password = dto.getPassword() == null ? null : dto.getPassword().trim();
+        if (StringUtils.hasText(password)) {
+            if (password.length() < 4 || password.length() > 128) {
+                throw new BusinessException("400", "密码长度 4-128 位");
+            }
+            user.setPassword(BCrypt.hashpw(password, BCrypt.gensalt()));
         }
         user.setEmail(dto.getEmail());
         user.setPhone(dto.getPhone());
@@ -134,7 +150,7 @@ public class UserServiceImpl implements UserService {
         }
         userMapper.updateById(user);
         log.info("编辑用户 {} (id={})", user.getUsername(), user.getId());
-        return attachRoleIds(toVO(user));
+        return attachRoleIdsAndDept(toVO(user));
     }
 
     @Override
@@ -242,14 +258,32 @@ public class UserServiceImpl implements UserService {
         return vo;
     }
 
-    /**
-     * 批量回填 roleIds：sys_user_role.role_code → sys_role.id 反向映射。
-     * 角色表体量小（个位数行），直接全量加载构建 code→id 字典。
-     */
-    private UserVO attachRoleIds(UserVO vo) {
+    /** 单个 VO 同时回填 roleIds + deptName（getById / create / update 返回用） */
+    private UserVO attachRoleIdsAndDept(UserVO vo) {
         vo.setRoleIds(loadRoleIdsByUserIds(List.of(vo.getUserId()))
                 .getOrDefault(vo.getUserId(), List.of()));
+        vo.setDeptName(attachDeptName(vo).getDeptName());
         return vo;
+    }
+
+    /** 单个 VO 回填 deptName */
+    private UserVO attachDeptName(UserVO vo) {
+        if (vo.getDeptId() != null) {
+            SysDept dept = deptMapper.selectById(vo.getDeptId());
+            if (dept != null) {
+                vo.setDeptName(dept.getDeptName());
+            }
+        }
+        return vo;
+    }
+
+    /** 批量查询 deptId → deptName 映射（page 列表用，避免 N+1） */
+    private Map<Long, String> loadDeptNamesByDeptIds(List<Long> deptIds) {
+        if (deptIds.isEmpty()) {
+            return Map.of();
+        }
+        return deptMapper.selectBatchIds(deptIds).stream()
+                .collect(Collectors.toMap(SysDept::getId, SysDept::getDeptName, (a, b) -> a));
     }
 
     private Map<Long, List<Long>> loadRoleIdsByUserIds(List<Long> userIds) {

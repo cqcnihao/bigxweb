@@ -18,3 +18,9 @@ export function updateDept(data) {
 export function deleteDept(id) {
   return request.delete('/auth/dept/' + id)
 }
+export function getDeptRoles(deptId) {
+  return request.get('/auth/dept-role/' + deptId)
+}
+export function assignDeptRoles(deptId, roleCodes) {
+  return request.post('/auth/dept-role/' + deptId, roleCodes)
+}

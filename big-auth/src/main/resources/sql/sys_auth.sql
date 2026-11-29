@@ -163,7 +163,23 @@ CREATE TABLE IF NOT EXISTS `sys_dept` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='部门表';
 
 -- -------------------------------------------------------------------------
--- 9. 租户表（多租户 SaaS 基础）
+-- 9. 部门-角色 中间表（部门级权限扩展）
+--    与 sys_user_role 对齐，额外维度 dept_id
+--    某部门分配角色后，该部门下所有用户自动继承这些角色的功能/数据权限
+--    用户最终角色集 = sys_user_role UNION sys_dept_role（按用户 dept_id 过滤）
+--    用户最终 data_scope = 所有角色中取最小值（最严格）
+-- -------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `sys_dept_role` (
+    `id`        bigint      NOT NULL AUTO_INCREMENT,
+    `dept_id`   bigint      NOT NULL,
+    `role_code` varchar(64) NOT NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_dept_role` (`dept_id`, `role_code`),
+    KEY `idx_role_code` (`role_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='部门角色中间表（部门级权限）';
+
+-- -------------------------------------------------------------------------
+-- 10. 租户表（多租户 SaaS 基础）
 --    sys_user.tenant_id 外键来源
 -- -------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `sys_tenant` (

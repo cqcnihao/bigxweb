@@ -36,7 +36,7 @@ public class ExecutionLogController extends BaseController {
 
     @Operation(summary = "分页查询执行日志", description = "taskId/status 精确，jobName 模糊，triggerType 精确")
     @GetMapping("/page")
-    @SaCheckPermission("quartz:job:list")
+    @SaCheckPermission("quartz:log:list")
     public Result<IPage<ExecutionLogVO>> page(
             @Parameter(description = "页码") @RequestParam(value = "current", defaultValue = "1") long current,
             @Parameter(description = "每页大小") @RequestParam(value = "size", defaultValue = "10") long size,

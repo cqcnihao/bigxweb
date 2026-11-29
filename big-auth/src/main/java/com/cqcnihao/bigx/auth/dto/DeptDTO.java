@@ -34,4 +34,7 @@ public class DeptDTO implements Serializable {
     private Integer sort;
 
     private Integer status;
+
+    /** 数据权限:1-全部 2-本部门 3-仅本人 */
+    private Integer dataScope;
 }

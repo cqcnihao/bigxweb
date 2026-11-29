@@ -79,7 +79,10 @@ INSERT IGNORE INTO sys_permission (perm_code,perm_name,resource_type,module,pare
 ('auth:perm:consistency','权限一致性巡检',1,'auth',0,90,1);
 INSERT IGNORE INTO sys_role_permission (role_code,perm_code) VALUES ('admin','auth:perm:consistency');
 
--- 巡检修复 1：日志批量删除拆分独立权限码（与任务删除区分资源）
+-- 巡检修复 1：日志批量删除拆分独立权限码（与任务删除区分资源）；同时补执行日志独立 list 权限（不再复用 job:list）
+INSERT IGNORE INTO sys_permission (perm_code,perm_name,resource_type,module,parent_id,sort,status) VALUES
+('quartz:log:list','执行日志查看',1,'quartz',0,15,1);
+INSERT IGNORE INTO sys_role_permission (role_code,perm_code) VALUES ('admin','quartz:log:list');
 INSERT IGNORE INTO sys_permission (perm_code,perm_name,resource_type,module,parent_id,sort,status) VALUES
 ('quartz:log:delete','执行日志批量删除',1,'quartz',0,20,1);
 INSERT IGNORE INTO sys_role_permission (role_code,perm_code) VALUES ('admin','quartz:log:delete');

@@ -26,8 +26,7 @@ public class UserDTO implements Serializable {
     @Size(max = 64, message = "昵称长度不能超过 64 位")
     private String nickname;
 
-    /** 新增必填；编辑时为空表示不修改密码 */
-    @Size(min = 4, max = 128, message = "密码长度 4-128 位")
+    /** 新增必填；编辑时为空/null 表示不修改密码。空串归一化为 null，避免 @Size 校验命中 */
     private String password;
 
     private Long deptId;

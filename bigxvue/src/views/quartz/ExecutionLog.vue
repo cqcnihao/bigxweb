@@ -45,7 +45,7 @@
       stripe
       @selection-change="handleSelectionChange"
     >
-      <el-table-column type="selection" width="48" />
+      <el-table-column v-if="authStore.hasPermission('quartz:log:delete')" type="selection" width="48" />
       <el-table-column prop="id" label="ID" width="80" />
       <el-table-column prop="jobName" label="任务名称" width="160" show-overflow-tooltip />
       <el-table-column prop="jobGroup" label="分组" width="100" />
