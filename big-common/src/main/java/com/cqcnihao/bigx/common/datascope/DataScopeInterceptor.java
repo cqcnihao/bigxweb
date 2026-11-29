@@ -5,12 +5,12 @@ import com.cqcnihao.bigx.common.annotation.DataScope;
 import com.cqcnihao.bigx.common.annotation.DataScopeType;
 import net.sf.jsqlparser.JSQLParserException;
 import net.sf.jsqlparser.expression.Expression;
-import net.sf.jsqlparser.expression.Parenthesis;
-import net.sf.jsqlparser.expression.StringValue;
+import net.sf.jsqlparser.expression.LongValue;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
 import net.sf.jsqlparser.expression.operators.relational.EqualsTo;
 import net.sf.jsqlparser.expression.operators.relational.ExpressionList;
 import net.sf.jsqlparser.expression.operators.relational.InExpression;
+import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import net.sf.jsqlparser.schema.Column;
 import net.sf.jsqlparser.schema.Table;
@@ -34,7 +34,6 @@ import java.sql.Statement;
 import java.util.*;
 
 @Intercepts({
-        @Signature(type = StatementHandler.class, method = "query", args = {Statement.class, ResultHandler.class}),
         @Signature(type = StatementHandler.class, method = "prepare", args = {Connection.class, Integer.class})
 })
 @Component
@@ -116,7 +115,9 @@ public class DataScopeInterceptor implements Interceptor {
                 return null;
             }
             log.info("[DataScope] target alias={}, column={}, originalWhere={}", tableAlias, column, ps.getWhere());
-            Expression scopeCondition = buildScopeExpression(tableAlias, column);
+            String selfColumn = ann != null && ann.selfColumn() != null && !ann.selfColumn().isBlank()
+                    ? ann.selfColumn() : USER_COLUMN;
+            Expression scopeCondition = buildScopeExpression(tableAlias, column, selfColumn);
             if (scopeCondition == null) {
                 log.info("[DataScope] scopeCondition is null (admin or no-login), skip");
                 return null;
@@ -125,13 +126,10 @@ public class DataScopeInterceptor implements Interceptor {
             if (originalWhere == null) {
                 ps.setWhere(scopeCondition);
             } else {
-                Parenthesis left = new Parenthesis();
-                left.setExpression(originalWhere);
-                Parenthesis right = new Parenthesis();
-                right.setExpression(scopeCondition);
-                AndExpression merged = new AndExpression();
-                merged.setLeftExpression(left);
-                merged.setRightExpression(right);
+                // JSqlParser 5.x：Parenthesis 已废弃且空构造会越界，改用 ParenthesedExpressionList 括号包装
+                ParenthesedExpressionList<Expression> left = new ParenthesedExpressionList<>(originalWhere);
+                ParenthesedExpressionList<Expression> right = new ParenthesedExpressionList<>(scopeCondition);
+                AndExpression merged = new AndExpression(left, right);
                 ps.setWhere(merged);
             }
             return ps.toString();
@@ -151,7 +149,7 @@ public class DataScopeInterceptor implements Interceptor {
         return null;
     }
 
-    private Expression buildScopeExpression(String alias, String column) {
+    private Expression buildScopeExpression(String alias, String column, String selfColumn) {
         Long userId;
         try {
             userId = StpUtil.getLoginIdAsLong();
@@ -176,16 +174,16 @@ public class DataScopeInterceptor implements Interceptor {
         log.info("[DataScope] userId={} deptId={}", userId, deptId);
         if (SCOPE_SELF == minScope) {
             EqualsTo eq = new EqualsTo();
-            eq.setLeftExpression(new Column(alias + "." + USER_COLUMN));
-            eq.setRightExpression(new StringValue(String.valueOf(userId)));
-            log.info("[DataScope] SELF scope -> {} = {}", alias + "." + USER_COLUMN, userId);
+            eq.setLeftExpression(new Column(alias + "." + selfColumn));
+            eq.setRightExpression(new LongValue(userId));
+            log.info("[DataScope] SELF scope -> {} = {}", alias + "." + selfColumn, userId);
             return eq;
         }
         if (deptId == null) {
             log.info("[DataScope] deptId is null, fallback to SELF scope for userId={}", userId);
             EqualsTo eq = new EqualsTo();
-            eq.setLeftExpression(new Column(alias + "." + USER_COLUMN));
-            eq.setRightExpression(new StringValue(String.valueOf(userId)));
+            eq.setLeftExpression(new Column(alias + "." + selfColumn));
+            eq.setRightExpression(new LongValue(userId));
             return eq;
         }
         if (SCOPE_DEPT_AND_CHILDREN == minScope) {
@@ -200,10 +198,11 @@ public class DataScopeInterceptor implements Interceptor {
             }
             InExpression inExpr = new InExpression();
             inExpr.setLeftExpression(new Column(alias + "." + DEPT_COLUMN));
-            ExpressionList<StringValue> list = new ExpressionList<>();
+            // JSqlParser 5.x：右侧必须用 ParenthesedExpressionList 才渲染括号 IN (...)
+            ParenthesedExpressionList<LongValue> list = new ParenthesedExpressionList<>();
             Set<String> unique = new LinkedHashSet<>(deptIds);
             for (String id : unique) {
-                list.addExpressions(new StringValue(id));
+                list.addExpressions(new LongValue(id));
             }
             inExpr.setRightExpression(list);
             log.info("[DataScope] DEPT_AND_CHILDREN -> {} IN ({})", alias + "." + DEPT_COLUMN, String.join(", ", unique));
@@ -211,7 +210,7 @@ public class DataScopeInterceptor implements Interceptor {
         }
         EqualsTo deptEq = new EqualsTo();
         deptEq.setLeftExpression(new Column(alias + "." + DEPT_COLUMN));
-        deptEq.setRightExpression(new StringValue(String.valueOf(deptId)));
+        deptEq.setRightExpression(new LongValue(deptId));
         log.info("[DataScope] DEPT_ONLY scope -> {} = {}", alias + "." + DEPT_COLUMN, deptId);
         return deptEq;
     }
@@ -229,20 +228,31 @@ public class DataScopeInterceptor implements Interceptor {
     public static class UserScopeHelper {
 
         private static volatile boolean initialized = false;
+        // 方案A：big-auth 模块的 SysUserMapper（big-auth 进程内，主库即 auth 库）
         private static Object sysUserMapperBean = null;
         private static Method selectByIdMethod = null;
         private static Method selectMinDataScopeMethod = null;
         private static Method selectDeptDataScopeMethod = null;
+        // 方案B：big-web-common 的 AuthMapper（big-business 等下游进程，@DS("auth") 跨库查询）
+        private static Object authMapperBean = null;
+        private static Method authDeptIdMethod = null;
+        private static Method authMinScopeMethod = null;
+        private static Method authDeptScopeMethod = null;
 
         public static Long resolveDeptId(Long userId) {
             if (userId == null) return null;
             try {
                 ensureInit();
-                if (sysUserMapperBean == null || selectByIdMethod == null) return null;
-                Object user = selectByIdMethod.invoke(sysUserMapperBean, userId);
-                if (user == null) return null;
-                Method getter = user.getClass().getMethod("getDeptId");
-                return (Long) getter.invoke(user);
+                if (sysUserMapperBean != null && selectByIdMethod != null) {
+                    Object user = selectByIdMethod.invoke(sysUserMapperBean, userId);
+                    if (user == null) return null;
+                    Method getter = user.getClass().getMethod("getDeptId");
+                    return (Long) getter.invoke(user);
+                }
+                if (authMapperBean != null && authDeptIdMethod != null) {
+                    return (Long) authDeptIdMethod.invoke(authMapperBean, userId);
+                }
+                return null;
             } catch (Exception e) {
                 return null;
             }
@@ -252,29 +262,37 @@ public class DataScopeInterceptor implements Interceptor {
             if (userId == null) return SCOPE_SELF;
             try {
                 ensureInit();
-                if (sysUserMapperBean == null || selectMinDataScopeMethod == null) return SCOPE_SELF;
-                Object roleResult = selectMinDataScopeMethod.invoke(sysUserMapperBean, userId);
-                int roleScope = roleResult != null ? (Integer) roleResult : SCOPE_SELF;
-                // 部门级数据权限(sys_dept.data_scope:1-全部 2-本部门 3-仅本人)
-                // 归一化到统一语义(1-ALL 2-部门及以下 3-仅部门 4-仅本人)后与角色范围取最大可见
-                if (selectDeptDataScopeMethod != null) {
-                    Object deptResult = selectDeptDataScopeMethod.invoke(sysUserMapperBean, userId);
-                    Integer deptScope = normalizeDeptScope(deptResult);
-                    if (deptScope != null) {
-                        roleScope = Math.min(roleScope, deptScope);
+                Integer roleScope = null;
+                Integer deptScopeRaw = null;
+                if (sysUserMapperBean != null && selectMinDataScopeMethod != null) {
+                    roleScope = (Integer) selectMinDataScopeMethod.invoke(sysUserMapperBean, userId);
+                    if (selectDeptDataScopeMethod != null) {
+                        deptScopeRaw = (Integer) selectDeptDataScopeMethod.invoke(sysUserMapperBean, userId);
+                    }
+                } else if (authMapperBean != null && authMinScopeMethod != null) {
+                    roleScope = (Integer) authMinScopeMethod.invoke(authMapperBean, userId);
+                    if (authDeptScopeMethod != null) {
+                        deptScopeRaw = (Integer) authDeptScopeMethod.invoke(authMapperBean, userId);
                     }
                 }
-                return roleScope;
+                int effective = roleScope != null ? roleScope : SCOPE_SELF;
+                // 部门级数据权限(sys_dept.data_scope:1-全部 2-本部门 3-仅本人)
+                // 1=全部 为默认值不干预（跟随角色范围）；2/3 为组织硬约束，收紧角色范围（数字大=更严格）
+                Integer deptScope = normalizeDeptScope(deptScopeRaw);
+                if (deptScope != null) {
+                    effective = Math.max(effective, deptScope);
+                }
+                return effective;
             } catch (Exception e) {
                 return SCOPE_SELF;
             }
         }
 
-        /** 部门语义(1-全部 2-本部门 3-仅本人) → 统一语义(1-ALL 3-DEPT_ONLY 4-SELF)；非法值返回 null */
+        /** 部门语义(1-全部 2-本部门 3-仅本人)：1→null(不干预，跟随角色) 2→DEPT_ONLY 3→SELF；非法值返回 null */
         private static Integer normalizeDeptScope(Object raw) {
             if (raw == null) return null;
             switch ((Integer) raw) {
-                case 1 -> { return SCOPE_ALL; }
+                case 1 -> { return null; }
                 case 2 -> { return SCOPE_DEPT_ONLY; }
                 case 3 -> { return SCOPE_SELF; }
                 default -> { return null; }
@@ -284,29 +302,46 @@ public class DataScopeInterceptor implements Interceptor {
         private static synchronized void ensureInit() {
             if (initialized) return;
             initialized = true;
+            // 方案A：big-auth 模块在 classpath（big-auth 进程内）
             try {
                 Class<?> mapperClass = Class.forName("com.cqcnihao.bigx.auth.mapper.SysUserMapper");
                 sysUserMapperBean = SpringBeanLookup.getBean(mapperClass);
                 if (sysUserMapperBean != null) {
                     selectByIdMethod = mapperClass.getMethod("selectById", Long.class);
-                    for (Method m : mapperClass.getMethods()) {
-                        if (m.getName().equals("selectMinDataScopeByAllRoles")
-                                && m.getParameterCount() == 1
-                                && m.getParameterTypes()[0] == Long.class) {
-                            selectMinDataScopeMethod = m;
-                        }
-                        if (m.getName().equals("selectDeptDataScopeByUserId")
-                                && m.getParameterCount() == 1
-                                && m.getParameterTypes()[0] == Long.class) {
-                            selectDeptDataScopeMethod = m;
-                        }
-                    }
+                    selectMinDataScopeMethod = findMethod(mapperClass, "selectMinDataScopeByAllRoles");
+                    selectDeptDataScopeMethod = findMethod(mapperClass, "selectDeptDataScopeByUserId");
                 }
             } catch (ClassNotFoundException e) {
-                log.info("SysUserMapper not present, DataScope dept/user lookup disabled");
+                log.info("SysUserMapper not present, fallback to AuthMapper");
             } catch (Exception e) {
-                log.warn("failed to init UserScopeHelper", e);
+                log.warn("failed to init UserScopeHelper(SysUserMapper)", e);
             }
+            // 方案B：big-web-common AuthMapper（big-business 等下游进程，@DS("auth") 跨库）
+            try {
+                Class<?> authMapperClass = Class.forName("com.cqcnihao.bigx.web.common.mapper.AuthMapper");
+                authMapperBean = SpringBeanLookup.getBean(authMapperClass);
+                if (authMapperBean != null) {
+                    authDeptIdMethod = findMethod(authMapperClass, "selectUserDeptId");
+                    authMinScopeMethod = findMethod(authMapperClass, "selectMinDataScopeByAllRoles");
+                    authDeptScopeMethod = findMethod(authMapperClass, "selectDeptDataScopeByUserId");
+                    log.info("AuthMapper scope helpers resolved, fallbackEnabled={}", sysUserMapperBean == null);
+                }
+            } catch (ClassNotFoundException e) {
+                log.info("AuthMapper not present either, DataScope scope lookup disabled");
+            } catch (Exception e) {
+                log.warn("failed to init UserScopeHelper(AuthMapper)", e);
+            }
+        }
+
+        private static Method findMethod(Class<?> clazz, String name) {
+            for (Method m : clazz.getMethods()) {
+                if (m.getName().equals(name)
+                        && m.getParameterCount() == 1
+                        && m.getParameterTypes()[0] == Long.class) {
+                    return m;
+                }
+            }
+            return null;
         }
     }
 
