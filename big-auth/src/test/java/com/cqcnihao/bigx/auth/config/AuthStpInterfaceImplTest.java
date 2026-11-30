@@ -28,14 +28,14 @@ class AuthStpInterfaceImplTest {
 
     @Test
     void loadRoles_shouldReturnMapperResult() {
-        when(userMapper.selectRoleCodesByUserId(1L)).thenReturn(List.of("admin", "user"));
+        when(userMapper.selectAllRoleCodesByUserId(1L)).thenReturn(List.of("admin", "user"));
 
         assertEquals(List.of("admin", "user"), stpInterface.loadRoles(1L));
     }
 
     @Test
     void loadRoles_shouldReturnEmptyListWhenMapperReturnsNull() {
-        when(userMapper.selectRoleCodesByUserId(1L)).thenReturn(null);
+        when(userMapper.selectAllRoleCodesByUserId(1L)).thenReturn(null);
 
         List<String> roles = stpInterface.loadRoles(1L);
 
@@ -45,14 +45,14 @@ class AuthStpInterfaceImplTest {
 
     @Test
     void loadPermissions_shouldReturnMapperResult() {
-        when(userMapper.selectPermissionCodesByUserId(1L)).thenReturn(List.of("product:read"));
+        when(userMapper.selectAllPermissionCodesByUserId(1L)).thenReturn(List.of("product:read"));
 
         assertEquals(List.of("product:read"), stpInterface.loadPermissions(1L));
     }
 
     @Test
     void loadPermissions_shouldReturnEmptyListWhenMapperReturnsNull() {
-        when(userMapper.selectPermissionCodesByUserId(1L)).thenReturn(null);
+        when(userMapper.selectAllPermissionCodesByUserId(1L)).thenReturn(null);
 
         List<String> permissions = stpInterface.loadPermissions(1L);
 

@@ -77,6 +77,23 @@ public final class AuthScopeJdbc {
                 userId, 2);
     }
 
+    /** 指定部门的全部子部门 id（含自身外的后代，MySQL 8 递归 CTE） */
+    public static List<Long> queryChildDeptIds(Long deptId) {
+        List<String> rows = queryColumn("WITH RECURSIVE dept_tree AS (" +
+                "SELECT id FROM sys_dept WHERE id = ? AND status = 1 " +
+                "UNION ALL " +
+                "SELECT d.id FROM sys_dept d INNER JOIN dept_tree t ON d.parent_id = t.id WHERE d.status = 1" +
+                ") SELECT id FROM dept_tree WHERE id <> ?", deptId, 2);
+        List<Long> ids = new ArrayList<>();
+        for (String r : rows) {
+            try {
+                ids.add(Long.parseLong(r));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return ids;
+    }
+
     private static Object queryScalar(String sql, Long userId, int paramCount) {
         try (Connection conn = borrowAuthConnection()) {
             if (conn == null) return null;

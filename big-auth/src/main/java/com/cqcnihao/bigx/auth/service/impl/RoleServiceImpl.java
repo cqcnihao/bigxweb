@@ -182,6 +182,9 @@ public class RoleServiceImpl implements RoleService {
         role.setRoleName(dto.getRoleName());
         role.setSort(dto.getSort() == null ? 0 : dto.getSort());
         role.setStatus(dto.getStatus() == null ? 1 : dto.getStatus());
+        // 数据权限：1-全部 2-本部门及以下 3-仅本部门 4-仅本人（非法值归位"全部"）
+        Integer ds = dto.getDataScope();
+        role.setDataScope(ds == null || ds < 1 || ds > 4 ? 1 : ds);
         // 前端 remark ↔ 实体 description 列
         role.setDescription(dto.getRemark());
     }
@@ -209,6 +212,7 @@ public class RoleServiceImpl implements RoleService {
         vo.setSort(role.getSort());
         vo.setRemark(role.getDescription());
         vo.setStatus(role.getStatus());
+        vo.setDataScope(role.getDataScope());
         vo.setCreateTime(role.getCreateTime());
         return vo;
     }

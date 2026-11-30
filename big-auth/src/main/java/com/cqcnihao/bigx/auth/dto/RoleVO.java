@@ -29,6 +29,9 @@ public class RoleVO implements Serializable {
     /** 0-禁用 1-启用 */
     private Integer status;
 
+    /** 数据权限：1-全部 2-本部门及以下 3-仅本部门 4-仅本人 */
+    private Integer dataScope;
+
     private LocalDateTime createTime;
 
     /** 已分配权限 ID 列表（sys_role_permission.perm_code → sys_permission.id 反向映射） */

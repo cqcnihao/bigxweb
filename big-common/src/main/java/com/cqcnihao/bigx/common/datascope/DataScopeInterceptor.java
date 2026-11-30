@@ -14,7 +14,9 @@ import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionLi
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import net.sf.jsqlparser.schema.Column;
 import net.sf.jsqlparser.schema.Table;
+import net.sf.jsqlparser.statement.delete.Delete;
 import net.sf.jsqlparser.statement.select.PlainSelect;
+import net.sf.jsqlparser.statement.update.Update;
 import org.apache.ibatis.executor.statement.StatementHandler;
 import org.apache.ibatis.mapping.BoundSql;
 import org.apache.ibatis.mapping.MappedStatement;
@@ -98,56 +100,92 @@ public class DataScopeInterceptor implements Interceptor {
     private String rewriteSql(String originalSql, DataScopeType scopeType, MappedStatement ms) {
         try {
             Object parsed = CCJSqlParserUtil.parse(originalSql);
-            if (!(parsed instanceof PlainSelect ps)) {
-                log.info("[DataScope] sql is not PlainSelect, skip: {}", originalSql.substring(0, Math.min(120, originalSql.length())));
-                return null;
+            // SELECT（含 join）：FROM 主表过滤
+            if (parsed instanceof PlainSelect ps) {
+                if (!(ps.getFromItem() instanceof Table table)) {
+                    log.info("[DataScope] from item is not a simple table, skip: {}",
+                            originalSql.substring(0, Math.min(120, originalSql.length())));
+                    return null;
+                }
+                DataScope ann = DataScopeHelper.findDataScopeAnnotation(ms);
+                String alias = resolveAlias(table);
+                String column = resolveColumn(ann, scopeType);
+                log.info("[DataScope] target alias={}, column={}, originalWhere={}", alias, column, ps.getWhere());
+                Expression scopeCondition = buildScopeExpression(alias, column, resolveSelfColumn(ann));
+                if (scopeCondition == null) {
+                    return originalSql; // 正常跳过（admin/ALL/未登录），外层据此归因 no-change-needed
+                }
+                ps.setWhere(mergeWhere(ps.getWhere(), scopeCondition));
+                return ps.toString();
             }
-            String column = DEPT_COLUMN;
-            if (scopeType == DataScopeType.USER_ID) {
-                column = USER_COLUMN;
+            // UPDATE：数据权限同样约束写操作（水平越权防护）
+            if (parsed instanceof Update up) {
+                Table table = up.getTable();
+                if (table == null) return null;
+                DataScope ann = DataScopeHelper.findDataScopeAnnotation(ms);
+                String alias = resolveAlias(table);
+                Expression scopeCondition = buildScopeExpression(alias, resolveColumn(ann, scopeType), resolveSelfColumn(ann));
+                if (scopeCondition == null) {
+                    return originalSql;
+                }
+                log.info("[DataScope] UPDATE scope applied, table={}", alias);
+                up.setWhere(mergeWhere(up.getWhere(), scopeCondition));
+                return up.toString();
             }
-            DataScope ann = DataScopeHelper.findDataScopeAnnotation(ms);
-            if (ann != null && ann.column() != null && !ann.column().isBlank()) {
-                column = ann.column();
+            // DELETE：同上
+            if (parsed instanceof Delete del) {
+                Table table = del.getTable();
+                if (table == null) return null;
+                DataScope ann = DataScopeHelper.findDataScopeAnnotation(ms);
+                String alias = resolveAlias(table);
+                Expression scopeCondition = buildScopeExpression(alias, resolveColumn(ann, scopeType), resolveSelfColumn(ann));
+                if (scopeCondition == null) {
+                    return originalSql;
+                }
+                log.info("[DataScope] DELETE scope applied, table={}", alias);
+                del.setWhere(mergeWhere(del.getWhere(), scopeCondition));
+                return del.toString();
             }
-            String tableAlias = resolveTargetAlias(ps);
-            if (tableAlias == null) {
-                log.info("[DataScope] cannot resolve table alias, skip");
-                return null;
-            }
-            log.info("[DataScope] target alias={}, column={}, originalWhere={}", tableAlias, column, ps.getWhere());
-            String selfColumn = ann != null && ann.selfColumn() != null && !ann.selfColumn().isBlank()
-                    ? ann.selfColumn() : USER_COLUMN;
-            Expression scopeCondition = buildScopeExpression(tableAlias, column, selfColumn);
-            if (scopeCondition == null) {
-                log.info("[DataScope] scopeCondition is null (admin or no-login), skip");
-                return originalSql; // 正常跳过（非解析失败），外层据此归因 no-change-needed
-            }
-            Expression originalWhere = ps.getWhere();
-            if (originalWhere == null) {
-                ps.setWhere(scopeCondition);
-            } else {
-                // JSqlParser 5.x：Parenthesis 已废弃且空构造会越界，改用 ParenthesedExpressionList 括号包装
-                ParenthesedExpressionList<Expression> left = new ParenthesedExpressionList<>(originalWhere);
-                ParenthesedExpressionList<Expression> right = new ParenthesedExpressionList<>(scopeCondition);
-                AndExpression merged = new AndExpression(left, right);
-                ps.setWhere(merged);
-            }
-            return ps.toString();
+            log.info("[DataScope] sql type not supported for scope rewrite, skip: {}",
+                    originalSql.substring(0, Math.min(120, originalSql.length())));
+            return null;
         } catch (JSQLParserException e) {
             log.warn("[DataScope] JSQLParser failed for sql: {}", originalSql, e);
+            return null;
+        } catch (Exception e) {
+            log.warn("[DataScope] rewrite failed unexpectedly, skip", e);
             return null;
         }
     }
 
-    private String resolveTargetAlias(PlainSelect ps) {
-        if (ps.getFromItem() instanceof Table t) {
-            if (t.getAlias() != null && !t.getAlias().getName().isBlank()) {
-                return t.getAlias().getName();
-            }
-            return t.getName();
+    private String resolveAlias(Table t) {
+        if (t.getAlias() != null && !t.getAlias().getName().isBlank()) {
+            return t.getAlias().getName();
         }
-        return null;
+        return t.getName();
+    }
+
+    private String resolveColumn(DataScope ann, DataScopeType scopeType) {
+        String column = scopeType == DataScopeType.USER_ID ? USER_COLUMN : DEPT_COLUMN;
+        if (ann != null && ann.column() != null && !ann.column().isBlank()) {
+            column = ann.column();
+        }
+        return column;
+    }
+
+    private String resolveSelfColumn(DataScope ann) {
+        return ann != null && ann.selfColumn() != null && !ann.selfColumn().isBlank()
+                ? ann.selfColumn() : USER_COLUMN;
+    }
+
+    /** WHERE 合并：JSqlParser 5.x 用 ParenthesedExpressionList 括号包装（Parenthesis 已废弃且空构造越界） */
+    private Expression mergeWhere(Expression existing, Expression scopeCondition) {
+        if (existing == null) {
+            return scopeCondition;
+        }
+        ParenthesedExpressionList<Expression> left = new ParenthesedExpressionList<>(existing);
+        ParenthesedExpressionList<Expression> right = new ParenthesedExpressionList<>(scopeCondition);
+        return new AndExpression(left, right);
     }
 
     private Expression buildScopeExpression(String alias, String column, String selfColumn) {
@@ -403,22 +441,60 @@ public class DataScopeInterceptor implements Interceptor {
         private static volatile boolean initialized = false;
         private static java.lang.reflect.Method selectChildrenIdsMethod = null;
         private static Object sysDeptMapperBean = null;
+        // 方案B：反射 AuthScopeJdbc.queryChildDeptIds（JDBC 直连，事务安全）
+        private static volatile boolean jdbcChildrenInitFailed = false;
+        private static volatile java.lang.reflect.Method jdbcChildrenMethod = null;
 
         public static Set<String> getSubDeptIds(Long parentDeptId) {
             if (parentDeptId == null) return Collections.emptySet();
             try {
                 ensureInit();
-                if (sysDeptMapperBean == null || selectChildrenIdsMethod == null) return Collections.emptySet();
-                @SuppressWarnings("unchecked")
-                List<Long> result = (List<Long>) selectChildrenIdsMethod.invoke(sysDeptMapperBean, parentDeptId);
-                if (result == null || result.isEmpty()) return Collections.emptySet();
-                Set<String> set = new LinkedHashSet<>();
-                for (Long id : result) {
-                    if (id != null) set.add(String.valueOf(id));
+                // 方案A：big-auth 进程内 SysDeptMapper
+                if (sysDeptMapperBean != null && selectChildrenIdsMethod != null) {
+                    @SuppressWarnings("unchecked")
+                    List<Long> result = (List<Long>) selectChildrenIdsMethod.invoke(sysDeptMapperBean, parentDeptId);
+                    return toIdSet(result);
                 }
-                return set;
-            } catch (Exception e) {
+                // 方案B：AuthScopeJdbc 递归 CTE 直连（big-business 等下游进程）
+                initJdbcChildren();
+                if (jdbcChildrenMethod != null) {
+                    @SuppressWarnings("unchecked")
+                    List<Long> result = (List<Long>) jdbcChildrenMethod.invoke(null, parentDeptId);
+                    return toIdSet(result);
+                }
                 return Collections.emptySet();
+            } catch (Exception e) {
+                log.warn("[DataScope] getSubDeptIds failed, parentDeptId={}", parentDeptId, e);
+                return Collections.emptySet();
+            }
+        }
+
+        private static Set<String> toIdSet(List<Long> list) {
+            if (list == null || list.isEmpty()) return Collections.emptySet();
+            Set<String> set = new LinkedHashSet<>();
+            for (Long id : list) {
+                if (id != null) set.add(String.valueOf(id));
+            }
+            return set;
+        }
+
+        private static void initJdbcChildren() {
+            if (jdbcChildrenMethod != null || jdbcChildrenInitFailed) return;
+            synchronized (DeptSubDeptHelper.class) {
+                if (jdbcChildrenMethod == null && !jdbcChildrenInitFailed) {
+                    try {
+                        Class<?> jdbc = Class.forName(
+                                "com.cqcnihao.bigx.web.common.datasource.AuthScopeJdbc");
+                        jdbcChildrenMethod = jdbc.getMethod("queryChildDeptIds", Long.class);
+                        log.info("[DataScope] DeptSubDeptHelper: AuthScopeJdbc.queryChildDeptIds resolved");
+                    } catch (ClassNotFoundException e) {
+                        log.warn("[DataScope] AuthScopeJdbc not on classpath, DEPT_AND_CHILDREN degrades to DEPT_ONLY");
+                        jdbcChildrenInitFailed = true;
+                    } catch (Exception e) {
+                        log.warn("[DataScope] failed to init AuthScopeJdbc children reflection", e);
+                        jdbcChildrenInitFailed = true;
+                    }
+                }
             }
         }
 
@@ -430,9 +506,10 @@ public class DataScopeInterceptor implements Interceptor {
                 sysDeptMapperBean = SpringBeanLookup.getBean(mapperClass);
                 if (sysDeptMapperBean != null) {
                     selectChildrenIdsMethod = mapperClass.getMethod("selectAllChildrenIds", Long.class);
+                    log.info("[DataScope] DeptSubDeptHelper: SysDeptMapper resolved (in-process auth)");
                 }
             } catch (ClassNotFoundException e) {
-                log.info("SysDeptMapper not on classpath, sub-dept filtering disabled");
+                log.info("[DataScope] SysDeptMapper not on classpath, sub-dept lookup via AuthScopeJdbc");
             } catch (Exception e) {
                 log.warn("failed to init DeptSubDeptHelper", e);
             }

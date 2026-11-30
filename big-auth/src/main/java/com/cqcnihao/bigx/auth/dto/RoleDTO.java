@@ -32,6 +32,9 @@ public class RoleDTO implements Serializable {
     /** 0-禁用 1-启用 */
     private Integer status;
 
+    /** 数据权限：1-全部 2-本部门及以下 3-仅本部门 4-仅本人 */
+    private Integer dataScope;
+
     /** 备注（实体列为 description） */
     @Size(max = 255, message = "备注长度不能超过 255 位")
     private String remark;

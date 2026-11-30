@@ -31,20 +31,24 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="数据权限" width="110">
+      <el-table-column label="数据权限" width="120">
         <template #default="{ row }">
-          <el-tag :type="{ 1: 'success', 2: 'warning', 3: 'info' }[row.dataScope] || 'info'" size="small">
-            {{ { 1: '全部', 2: '本部门', 3: '仅本人' }[row.dataScope] || '全部' }}
-          </el-tag>
+          <el-tooltip
+            :content="row.dataScope === 1 ? '部门层不干预，实际范围由用户角色的数据权限决定' : '部门层硬约束：用户范围取「角色范围」与「部门约束」中更严格者'"
+            placement="top"
+          >
+            <el-tag :type="{ 1: 'info', 2: 'warning', 3: 'danger' }[row.dataScope] || 'info'" size="small">
+              {{ { 1: '跟随角色', 2: '仅本部门', 3: '仅本人' }[row.dataScope] || '跟随角色' }}
+            </el-tag>
+          </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column prop="createTime" label="创建时间" width="170" />
-      <el-table-column label="操作" width="400" fixed="right">
+      <!-- <el-table-column prop="createTime" label="创建时间" width="170" /> -->
+      <el-table-column label="操作" width="310" fixed="right">
         <template #default="{ row }">
           <el-button v-if="authStore.hasPermission('auth:dept:create')" size="small" type="primary" link :icon="Plus" @click="openDialog(null, row)">新增子级</el-button>
           <el-button v-if="authStore.hasPermission('auth:dept:update')" size="small" type="primary" link :icon="Edit" @click="openDialog(row)">编辑</el-button>
           <el-button v-if="authStore.hasPermission('auth:dept:update')" size="small" type="warning" link :icon="Key" @click="openAssignDialog(row)">分配权限</el-button>
-          <el-button v-if="authStore.hasPermission('auth:dept:update')" size="small" type="warning" link :icon="Lock" @click="openDataScopeDialog(row)">数据权限</el-button>
           <el-button v-if="authStore.hasPermission('auth:dept:delete')" size="small" type="danger" link :icon="Delete" @click="handleDelete(row)">删除</el-button>
         </template>
       </el-table-column>
@@ -84,6 +88,16 @@
         <el-form-item label="状态">
           <el-switch v-model="formData.status" :active-value="1" :inactive-value="0" />
         </el-form-item>
+        <el-form-item label="数据权限">
+          <el-radio-group v-model="formData.dataScope" style="display: flex; flex-direction: column; gap: 8px;">
+            <el-radio :value="1">跟随角色（部门层不干预）</el-radio>
+            <el-radio :value="2">仅本部门</el-radio>
+            <el-radio :value="3">仅本人</el-radio>
+          </el-radio-group>
+          <div style="color: #909399; font-size: 12px; margin-top: 4px;">
+            部门层约束只能收紧范围：最终生效 = 角色范围 与 部门约束 中更严格者；变更后最多延迟 60 秒生效
+          </div>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
@@ -105,23 +119,12 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="scopeVisible" :title="'数据权限 - ' + (currentDept ? currentDept.deptName : '')" width="440px" destroy-on-close>
-      <el-radio-group v-model="formData.dataScope" style="display: flex; flex-direction: column; gap: 12px;">
-        <el-radio :value="1">全部数据（可见系统全部业务数据）</el-radio>
-        <el-radio :value="2">仅本部门（可见本部门及成员数据）</el-radio>
-        <el-radio :value="3">仅本人（只可见自己的数据）</el-radio>
-      </el-radio-group>
-      <template #footer>
-        <el-button @click="scopeVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleSaveDataScope">保存</el-button>
-      </template>
-    </el-dialog>
   </el-card>
 </template>
 
 <script setup>
 import { ref, onMounted, computed } from 'vue'
-import { Plus, Edit, Delete, Search, Refresh, Key, Lock } from '@element-plus/icons-vue'
+import { Plus, Edit, Delete, Search, Refresh, Key } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { getDeptTree, createDept, updateDept, deleteDept, getDeptRoles, assignDeptRoles } from '@/api/dept'
 
@@ -129,15 +132,12 @@ const authStore = useAuthStore()
 const loading = ref(false)
 const treeData = ref([])
 
-// 分配权限（部门绑定角色）+ 数据权限
+// 分配权限（部门绑定角色）
 const assignVisible = ref(false)
 const assignLoading = ref(false)
 const allRoles = ref([])
 const selectedRoleCodes = ref([])
 const currentDept = ref(null)
-
-const scopeVisible = ref(false)
-const scopeForm = ref({})
 
 // 查询过滤（树表内存过滤：保留命中节点及其祖先链）
 const keyword = ref('')
@@ -264,33 +264,6 @@ async function handleAssignRoles() {
     await assignDeptRoles(currentDept.value.deptId, selectedRoleCodes.value)
     ElMessage.success('分配权限已保存')
     assignVisible.value = false
-  } catch (e) {} finally { submitting.value = false }
-}
-
-function openDataScopeDialog(row) {
-  currentDept.value = row
-  scopeForm.value = {
-    deptId: row.deptId,
-    parentId: row.parentId ?? 0,
-    deptName: row.deptName,
-    deptCode: row.deptCode,
-    leader: row.leader || '',
-    phone: row.phone || '',
-    email: row.email || '',
-    sort: row.sort ?? 0,
-    status: row.status ?? 1,
-    dataScope: row.dataScope ?? 1
-  }
-  scopeVisible.value = true
-}
-
-async function handleSaveDataScope() {
-  submitting.value = true
-  try {
-    await updateDept(scopeForm.value)
-    ElMessage.success('数据权限已保存')
-    scopeVisible.value = false
-    loadData()
   } catch (e) {} finally { submitting.value = false }
 }
 

@@ -172,7 +172,7 @@ class BizProductServiceImplTest {
         BusinessException ex = assertThrows(BusinessException.class, () -> service.update(dto));
 
         assertEquals("400", ex.getCode());
-        assertEquals("更新必须传入 id", ex.getMessage());
+        assertEquals("update requires id", ex.getMessage());
         verifyNoInteractions(mapper);
     }
 
@@ -185,7 +185,7 @@ class BizProductServiceImplTest {
         BusinessException ex = assertThrows(BusinessException.class, () -> service.update(dto));
 
         assertEquals("404", ex.getCode());
-        assertEquals("商品不存在", ex.getMessage());
+        assertEquals("product not found", ex.getMessage());
         verify(mapper, never()).updateById(any(BizProduct.class));
     }
 
@@ -289,9 +289,26 @@ class BizProductServiceImplTest {
     // ------------------------------------------------------------------
 
     @Test
-    void delete_shouldDelegateToBaseMapper() {
-        // removeById 会先 selectById 校验存在，再执行 deleteById 逻辑删除
-        when(mapper.selectById(1L)).thenReturn(product(1L, "商品A"));
+    void delete_activeRecord_shouldMarkPendingDelete() {
+        // 生效记录删除走状态机：ACTIVE → PENDING_DELETE，等待 confirm 才真正落库删除
+        BizProduct active = product(1L, "商品A");
+        active.setStatus(BizProduct.STATUS_ACTIVE);
+        when(mapper.selectById(1L)).thenReturn(active);
+        when(mapper.updateById(any(BizProduct.class))).thenReturn(1);
+
+        assertDoesNotThrow(() -> service.delete(1L));
+
+        assertEquals(BizProduct.STATUS_PENDING_DELETE, active.getStatus(), "生效记录应标记删除待确认");
+        verify(mapper).updateById(active);
+        verify(mapper, never()).deleteById(any());
+    }
+
+    @Test
+    void delete_draftRecord_shouldRemoveDirectly() {
+        // 草稿记录（未生效）删除直接物理/逻辑删除，无需确认
+        BizProduct draft = product(1L, "草稿商品");
+        draft.setStatus(BizProduct.STATUS_DRAFT_CREATE);
+        when(mapper.selectById(1L)).thenReturn(draft);
         when(mapper.deleteById(1L)).thenReturn(1);
 
         assertDoesNotThrow(() -> service.delete(1L));
@@ -300,13 +317,13 @@ class BizProductServiceImplTest {
     }
 
     @Test
-    void delete_shouldThrowNotFoundWhenRemoveFails() {
-        when(mapper.deleteById(99L)).thenReturn(0);
+    void delete_shouldThrowNotFoundWhenMissing() {
+        when(mapper.selectById(99L)).thenReturn(null);
 
         BusinessException ex = assertThrows(BusinessException.class, () -> service.delete(99L));
 
         assertEquals("404", ex.getCode());
-        assertEquals("商品不存在", ex.getMessage());
+        assertEquals("product not found", ex.getMessage());
     }
 
     // ------------------------------------------------------------------

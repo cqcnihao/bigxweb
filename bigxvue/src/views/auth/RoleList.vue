@@ -11,6 +11,13 @@
       <el-table-column prop="roleName" label="角色名称" width="180" />
       <el-table-column prop="roleCode" label="角色编码" width="180" />
       <el-table-column prop="sort" label="排序" width="80" />
+      <el-table-column label="数据权限" width="130">
+        <template #default="{ row }">
+          <el-tag :type="{ 1: 'success', 2: 'warning', 3: 'warning', 4: 'info' }[row.dataScope] || 'info'" size="small">
+            {{ { 1: '全部', 2: '本部门及以下', 3: '仅本部门', 4: '仅本人' }[row.dataScope] || '全部' }}
+          </el-tag>
+        </template>
+      </el-table-column>
       <el-table-column prop="remark" label="备注" min-width="200" show-overflow-tooltip />
       <el-table-column label="状态" width="90">
         <template #default="{ row }">
@@ -51,6 +58,15 @@
         </el-form-item>
         <el-form-item label="状态">
           <el-switch v-model="formData.status" :active-value="1" :inactive-value="0" />
+        </el-form-item>
+        <el-form-item label="数据权限">
+          <el-radio-group v-model="formData.dataScope" style="display: flex; flex-direction: column; gap: 8px;">
+            <el-radio :value="1">全部（可见系统全部业务数据）</el-radio>
+            <el-radio :value="2">本部门及以下</el-radio>
+            <el-radio :value="3">仅本部门</el-radio>
+            <el-radio :value="4">仅本人（只可见自己的数据）</el-radio>
+          </el-radio-group>
+          <div style="color: #909399; font-size: 12px; margin-top: 4px;">变更后数据范围最多延迟 60 秒生效</div>
         </el-form-item>
         <el-form-item label="备注">
           <el-input v-model="formData.remark" type="textarea" :rows="3" />
@@ -119,10 +135,10 @@ function openDialog(row) {
   if (row) {
     formData.value = {
       roleId: row.roleId, roleName: row.roleName, roleCode: row.roleCode,
-      sort: row.sort ?? 0, status: row.status ?? 1, remark: row.remark || ''
+      sort: row.sort ?? 0, status: row.status ?? 1, dataScope: row.dataScope ?? 1, remark: row.remark || ''
     }
   } else {
-    formData.value = { roleId: null, roleName: '', roleCode: '', sort: 0, status: 1, remark: '' }
+    formData.value = { roleId: null, roleName: '', roleCode: '', sort: 0, status: 1, dataScope: 1, remark: '' }
   }
   dialogVisible.value = true
 }
