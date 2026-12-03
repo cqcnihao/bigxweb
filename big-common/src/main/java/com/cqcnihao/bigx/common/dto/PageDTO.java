@@ -6,6 +6,8 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.Data;
 
+import java.io.Serializable;
+
 /**
  * 统一分页上送 DTO。
  * <p>
@@ -27,7 +29,7 @@ import lombok.Data;
  * }</pre>
  */
 @Data
-public class PageDTO {
+public class PageDTO implements Serializable {
 
     /** 页码，从 1 开始，默认 1 */
     /** 当前页码，从 1 开始 */
