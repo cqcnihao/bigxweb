@@ -89,8 +89,10 @@ public class SmCryptoService implements MessageCryptoService {
      * @param mac    客户端传入的 HMAC-SM3，为空时按配置决定是否强制校验
      */
     public String decrypt(String cipher, String alg, String keyId, String mac) {
-        String useAlg = (alg == null || alg.isBlank())
-                ? properties.getSm4().getAlg() : alg;
+        // alg 白名单（中危修复）：信封 alg 仅作声明，Cipher 变换一律以服务端配置为准，
+        // 客户端指定不一致的 alg（如 SM4/ECB、NoPadding）直接拒绝，
+        // 消除"自算 MAC 后任意控制解密变换"的攻击面
+        String useAlg = resolveClientAlg(alg);
         String useKeyId = (keyId == null || keyId.isBlank())
                 ? properties.getSm4().getDefaultKeyId() : keyId;
         byte[] key = resolveKey(useKeyId);
@@ -232,9 +234,24 @@ public class SmCryptoService implements MessageCryptoService {
      * 校验时间戳与 nonce
      *
      * @param timestamp 毫秒时间戳，为空则只校验 nonce
-     * @param nonce     随机串，为空则只校验时间戳
+     * @param nonce     随机串；replayCheck=true 时<b>必须非空</b>——否则抓取一条合法
+     *                  签名请求即可在时间戳窗口内无限重放（中危修复）
      */
     public void checkFreshness(Long timestamp, String nonce) {
+        checkTimestamp(timestamp);
+        if (properties.isReplayCheck()) {
+            if (nonce == null || nonce.isBlank()) {
+                throw new CryptoException(CryptoException.CODE_REPLAY,
+                        "缺少 nonce，防重放校验失败");
+            }
+            if (!replayGuard.accept(nonce)) {
+                throw new CryptoException(CryptoException.CODE_REPLAY, "重复请求已被拒绝");
+            }
+        }
+    }
+
+    /** 仅校验时间戳（拦截器对有请求体的端点使用：nonce 延迟到验签通过后由 Advice 消费） */
+    public void checkTimestamp(Long timestamp) {
         if (timestamp != null) {
             long skew = Math.abs(System.currentTimeMillis() - timestamp);
             if (skew > properties.getTimestampValidity()) {
@@ -242,12 +259,22 @@ public class SmCryptoService implements MessageCryptoService {
                         "请求已过期，请校准客户端时间");
             }
         }
-        if (properties.isReplayCheck() && !replayGuard.accept(nonce)) {
-            throw new CryptoException(CryptoException.CODE_REPLAY, "重复请求已被拒绝");
-        }
     }
 
     // ==================== 密钥 ====================
+
+    /** 解密侧 alg 白名单：客户端信封 alg 必须与服务端配置一致（或为空取配置默认） */
+    private String resolveClientAlg(String alg) {
+        String configured = properties.getSm4().getAlg();
+        if (alg == null || alg.isBlank()) {
+            return configured;
+        }
+        if (!configured.equalsIgnoreCase(alg.trim())) {
+            throw new CryptoException(CryptoException.CODE_BAD_ENVELOPE,
+                    "信封 alg 与服务端配置不一致，拒绝解密：alg=" + alg);
+        }
+        return configured;
+    }
 
     public byte[] resolveKey(String keyId) {
         Map<String, String> keys = properties.getSm4().getKeys();
@@ -271,7 +298,12 @@ public class SmCryptoService implements MessageCryptoService {
     }
 
     /**
-     * 获取 MAC 密钥：优先用 big.encrypt.sm3.mac-key，未配置时由 SM4 密钥派生
+     * 获取 MAC 密钥：优先用 big.encrypt.sm3.mac-key，未配置时由 SM4 密钥派生。
+     * <p>
+     * 已知结构限制：mac-key 与 SM4 key 经 {@code /auth/public-key} 匿名下发时，
+     * 由公开 SM4 key 派生的 MAC 属"自证"，完整性校验仅防 TLS 之下篡改。
+     * 独立 mac-key 配置（prod 强制注入）可解耦 SM4 泄露面；
+     * 彻底修复依赖 SM2 混合握手（会话密钥不下发），见密钥出库改造项。
      */
     private byte[] resolveMacKey(String keyId) {
         String macKey = properties.getSm3().getMacKey();

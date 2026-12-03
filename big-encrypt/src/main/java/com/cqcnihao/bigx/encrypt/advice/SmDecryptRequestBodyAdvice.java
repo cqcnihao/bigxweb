@@ -145,8 +145,9 @@ public class SmDecryptRequestBodyAdvice implements RequestBodyAdvice {
             }
 
             if (log.isDebugEnabled()) {
-                String preview = plain.length() > 100 ? plain.substring(0, 100) + "..." : plain;
-                log.debug("SM4 解密成功, uri={}, 明文长度={}, 明文预览={}", EncryptContext.currentUri(), plain.length(), preview);
+                // 安全修复：不再输出明文预览——登录密码等敏感数据曾随 DEBUG 日志落盘；
+                // 仅记录 uri 与长度用于排障
+                log.debug("SM4 解密成功, uri={}, 明文长度={}", EncryptContext.currentUri(), plain.length());
             }
             return new DecryptedHttpInputMessage(inputMessage.getHeaders(),
                     plain.getBytes(StandardCharsets.UTF_8));

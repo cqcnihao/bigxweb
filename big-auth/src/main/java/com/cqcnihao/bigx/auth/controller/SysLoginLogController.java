@@ -43,11 +43,6 @@ public class SysLoginLogController extends BaseController {
             PageDTO page,
             @RequestParam(required = false) String username,
             @RequestParam(required = false) Integer loginStatus) {
-
-            System.err.println(messageSource.getMessage("dict.loginStatus.success", null, Locale.getDefault()));
-
-            System.err.println(messageSource.getMessage("dict.loginStatus.fail", null, Locale.getDefault()));
-
         return Result.success(loginLogService.page(page.safeCurrent(), page.safeSize(), username, loginStatus));
     }
 }

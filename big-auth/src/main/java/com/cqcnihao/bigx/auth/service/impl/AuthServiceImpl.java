@@ -59,6 +59,9 @@ public class AuthServiceImpl implements AuthService {
     /** 同一 IP 每分钟验证码请求上限 */
     @Value("${big.auth.security.max-captcha-per-minute:30}")
     private int maxCaptchaPerMinute = 30;
+    /** 是否强制滑动验证码（默认关=兼容旧客户端；开=登录必须携带 AJ-Captcha 凭证） */
+    @Value("${big.auth.security.sliding-captcha-required:false}")
+    private boolean slidingCaptchaRequired = false;
 
     private static final String CAPTCHA_KEY_PREFIX = "auth:captcha:";
     private static final String LOGIN_FAIL_PREFIX = "auth:login:fail:";
@@ -274,6 +277,9 @@ public class AuthServiceImpl implements AuthService {
         verifyImageCaptcha(dto.getCaptchaKey(), dto.getCaptchaCode());
         if (StringUtils.hasText(dto.getCaptchaVerification())) {
             verifyAjCaptcha(dto.getCaptchaVerification());
+        } else if (slidingCaptchaRequired) {
+            // 中危修复：滑动验证码不再可被"不携带凭证"绕过，防爆破强度不再退化为 4 位字符图
+            throw new BusinessException("400", "请完成滑块验证后登录");
         }
     }
 

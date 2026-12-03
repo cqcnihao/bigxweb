@@ -3,6 +3,7 @@ package com.cqcnihao.bigx.encrypt.support;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * 基于 JVM 内存的客户端公钥存储（单实例适用）
@@ -19,6 +20,9 @@ public class InMemoryClientKeyStore implements ClientKeyStore {
 
     private final ConcurrentHashMap<String, Entry> store = new ConcurrentHashMap<>();
 
+    /** 登记顺序队列：触顶时逐出最旧登记（安全修复：替代原 clear-all，避免批量登记刷空正常客户端公钥） */
+    private final ConcurrentLinkedQueue<String> insertionOrder = new ConcurrentLinkedQueue<>();
+
     private record Entry(String publicKey, long expireAt) {
     }
 
@@ -30,9 +34,13 @@ public class InMemoryClientKeyStore implements ClientKeyStore {
         long now = System.currentTimeMillis();
         purge(now);
         if (store.size() >= MAX_ENTRIES) {
-            store.clear();
+            String oldest = insertionOrder.poll();
+            if (oldest != null) {
+                store.remove(oldest);
+            }
         }
         store.put(clientKeyId, new Entry(publicKey, now + ttlSeconds * 1000L));
+        insertionOrder.add(clientKeyId);
     }
 
     @Override

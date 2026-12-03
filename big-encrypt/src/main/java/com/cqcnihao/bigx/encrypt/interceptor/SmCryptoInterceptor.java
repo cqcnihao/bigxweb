@@ -86,7 +86,7 @@ public class SmCryptoInterceptor implements HandlerInterceptor {
                 if (hasRequestBody(handlerMethod)) {
                     // 有请求体时 nonce 由 RequestBodyAdvice 在验签/MAC 通过后再消费，
                     // 这里只校验时间戳，防止伪造请求在验签前抢先烧掉合法 nonce
-                    cryptoService.checkFreshness(timestamp, null);
+                    cryptoService.checkTimestamp(timestamp);
                 } else {
                     cryptoService.checkFreshness(timestamp, nonceHeader);
                     // 标记已校验，防止 Advice 重复登记同一个 nonce 被误判为重放

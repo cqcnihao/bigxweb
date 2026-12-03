@@ -279,7 +279,7 @@
       KEY `idx_create_time` (`create_time`),
       KEY `idx_module` (`module`),
       KEY `idx_trace_id` (`trace_id`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=949 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='操作日志审计表'
+    ) ENGINE=InnoDB AUTO_INCREMENT=967 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='操作日志审计表'
 
   [COLUMNS]
     Field            sssss
@@ -769,7 +769,7 @@
       KEY `idx_task_id` (`task_id`),
       KEY `idx_start_time` (`start_time`),
       KEY `idx_status` (`status`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=31681 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='定时任务执行日志'
+    ) ENGINE=InnoDB AUTO_INCREMENT=31682 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='定时任务执行日志'
 
   [COLUMNS]
     Field              sssss
@@ -1044,7 +1044,7 @@
       `user_agent` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '浏览器UA',
       `login_time` datetime DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY (`id`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=388 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='登录审计日志'
+    ) ENGINE=InnoDB AUTO_INCREMENT=390 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='登录审计日志'
 
   [COLUMNS]
     Field              sssss

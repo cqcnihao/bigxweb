@@ -4,10 +4,14 @@ import com.cqcnihao.bigx.common.IResult;
 import com.cqcnihao.bigx.encrypt.annotation.SmPlain;
 import com.cqcnihao.bigx.encrypt.exception.CryptoException;
 import com.cqcnihao.bigx.encrypt.service.SmCryptoService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 客户端 SM2 公钥登记端点（严格验签的配套能力）
@@ -40,6 +44,11 @@ public final class ClientKeyController {
 
     private final SmCryptoService cryptoService;
 
+    /** 匿名端点 IP 滑窗限流（安全修复）：每 IP 每分钟最多 10 次登记，防批量刷公钥占满存储 */
+    private static final int RATE_LIMIT = 10;
+    private static final long WINDOW_MILLIS = 60_000L;
+    private final ConcurrentHashMap<String, Deque<Long>> rateLimiter = new ConcurrentHashMap<>();
+
     public ClientKeyController(SmCryptoService cryptoService) {
         this.cryptoService = cryptoService;
     }
@@ -51,7 +60,9 @@ public final class ClientKeyController {
      * @return {@code {"clientKeyId":"9f3c...","expiresIn":86400}}
      */
     @PostMapping
-    public IResult<Map<String, Object>> register(@RequestBody Map<String, String> body) {
+    public IResult<Map<String, Object>> register(@RequestBody Map<String, String> body,
+                                                 HttpServletRequest request) {
+        checkRateLimit(request);
         String publicKey = body == null ? null : body.get("publicKey");
         if (publicKey == null || publicKey.isBlank()) {
             throw new CryptoException(CryptoException.CODE_KEY_MISSING, "缺少 publicKey 字段");
@@ -70,5 +81,26 @@ public final class ClientKeyController {
     public IResult<Void> revoke(@PathVariable String clientKeyId) {
         cryptoService.revokeClientKey(clientKeyId);
         return IResult.success();
+    }
+
+    /** 每 IP 滑窗限流：窗口内超限抛 CRY-4006（匿名端点无登录态可挂钩，仅做容量防护） */
+    private void checkRateLimit(HttpServletRequest request) {
+        String ip = request.getRemoteAddr();
+        long now = System.currentTimeMillis();
+        Deque<Long> window = rateLimiter.computeIfAbsent(ip, k -> new ArrayDeque<>());
+        synchronized (window) {
+            while (!window.isEmpty() && now - window.peekFirst() > WINDOW_MILLIS) {
+                window.pollFirst();
+            }
+            if (window.size() >= RATE_LIMIT) {
+                throw new CryptoException(CryptoException.CODE_REPLAY,
+                        "公钥登记请求过于频繁，请稍后再试");
+            }
+            window.addLast(now);
+        }
+        // 粗粒度防 map 膨胀：IP 数超限时整体清理一次
+        if (rateLimiter.size() > 10_000) {
+            rateLimiter.clear();
+        }
     }
 }

@@ -13,6 +13,7 @@ import com.cqcnihao.bigx.web.common.controller.BaseController;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -63,6 +64,7 @@ public class SysDeptRoleController extends BaseController {
     @PostMapping("/{deptId}")
     @SaCheckPermission("auth:dept:update")
     @OperationLog(module = "部门管理", operationType = "update", description = "部门分配角色")
+    @Transactional(rollbackFor = Exception.class) // 修复：先删后插无事务，中途异常曾导致部门角色全部丢失
     public Result<Void> assign(@PathVariable Long deptId, @RequestBody List<String> roleCodes) {
         deptRoleMapper.delete(
                 new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<SysDeptRole>()

@@ -3,6 +3,7 @@ package com.cqcnihao.bigx.encrypt.support;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * 基于 JVM 内存的防重放实现（单实例适用）
@@ -17,6 +18,9 @@ public class InMemoryReplayGuard implements ReplayGuard {
     private static final int MAX_ENTRIES = 100_000;
 
     private final ConcurrentHashMap<String, Long> seen = new ConcurrentHashMap<>();
+
+    /** 登记顺序队列：触顶时逐出最旧条目（安全修复：替代原 clear-all 整体清空防重放状态） */
+    private final ConcurrentLinkedQueue<String> insertionOrder = new ConcurrentLinkedQueue<>();
 
     /** nonce 存活时长（毫秒），应大于 timestamp 有效期 */
     private final long ttlMillis;
@@ -33,10 +37,18 @@ public class InMemoryReplayGuard implements ReplayGuard {
         long now = System.currentTimeMillis();
         purge(now);
         if (seen.size() >= MAX_ENTRIES) {
-            // 兜底：容量触顶直接清理，避免内存无限增长
-            seen.clear();
+            // 兜底：触顶逐出最旧一条（若最旧仍在存活期内，逐出会使其可能被重放一次——
+            // 优先保证防御状态不被整体清空）
+            String oldest = insertionOrder.poll();
+            if (oldest != null) {
+                seen.remove(oldest);
+            }
         }
-        return seen.putIfAbsent(nonce, now) == null;
+        if (seen.putIfAbsent(nonce, now) == null) {
+            insertionOrder.add(nonce);
+            return true;
+        }
+        return false;
     }
 
     private void purge(long now) {

@@ -7,10 +7,12 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cqcnihao.bigx.auth.dto.UserDTO;
 import com.cqcnihao.bigx.auth.dto.UserVO;
 import com.cqcnihao.bigx.auth.entity.SysDept;
+import com.cqcnihao.bigx.auth.entity.SysLoginLog;
 import com.cqcnihao.bigx.auth.entity.SysRole;
 import com.cqcnihao.bigx.auth.entity.SysUser;
 import com.cqcnihao.bigx.auth.entity.SysUserRole;
 import com.cqcnihao.bigx.auth.mapper.SysDeptMapper;
+import com.cqcnihao.bigx.auth.mapper.SysLoginLogMapper;
 import com.cqcnihao.bigx.auth.mapper.SysRoleMapper;
 import com.cqcnihao.bigx.auth.mapper.SysUserMapper;
 import com.cqcnihao.bigx.auth.mapper.SysUserRoleMapper;
@@ -65,6 +67,7 @@ public class UserServiceImpl implements UserService {
     private final SysRoleMapper roleMapper;
     private final SysUserRoleMapper userRoleMapper;
     private final SysDeptMapper deptMapper;
+    private final SysLoginLogMapper loginLogMapper;
 
     @Override
     public IPage<UserVO> page(long current, long size, String keyword) {
@@ -204,7 +207,25 @@ public class UserServiceImpl implements UserService {
         }
         // StpUtil.kickout：仅踢下线（会话标记为被踢），不清除账号数据；目标用户下次请求即失效
         StpUtil.kickout(userId);
+        // 审计补全：强制退出落 sys_login_log（login_status=3，此前为预留值无写入点）
+        recordForcedLogout(userId, user.getUsername());
         log.info("踢人下线: userId={} username={}", userId, user.getUsername());
+    }
+
+    /** 强制退出审计：login_status=3，failReason 记录操作者；审计失败不阻断踢人动作 */
+    private void recordForcedLogout(Long targetUserId, String targetUsername) {
+        try {
+            SysLoginLog entity = new SysLoginLog();
+            entity.setUserId(targetUserId);
+            entity.setUsername(targetUsername != null && targetUsername.length() > 64
+                    ? targetUsername.substring(0, 64) : targetUsername);
+            entity.setLoginStatus(3);
+            entity.setFailReason("管理员 " + StpUtil.getLoginIdAsLong() + " 强制下线");
+            entity.setLoginTime(java.time.LocalDateTime.now());
+            loginLogMapper.insert(entity);
+        } catch (Exception e) {
+            log.warn("强制退出审计写入失败: targetUserId={}", targetUserId, e);
+        }
     }
 
     @Override
