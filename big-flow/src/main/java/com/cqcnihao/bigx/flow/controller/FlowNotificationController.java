@@ -5,6 +5,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.cqcnihao.bigx.common.Result;
+import com.cqcnihao.bigx.common.dto.PageDTO;
 import com.cqcnihao.bigx.encrypt.annotation.SmEncrypt;
 import com.cqcnihao.bigx.web.common.controller.BaseController;
 import com.cqcnihao.bigx.web.common.annotation.OperationLog;
@@ -53,13 +54,12 @@ public class FlowNotificationController extends BaseController {
     @SaCheckPermission("flow:notification:manage")
     public Result<IPage<FlowNotification>> page(
             @Parameter(description = "用户ID") @RequestParam String userId,
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int size,
+            PageDTO page,
             @Parameter(description = "通知类型") @RequestParam(required = false) String type) {
-        log.info("分页查询通知: userId={}, current={}, size={}", userId, current, size);
+        log.info("分页查询通知: userId={}, current={}, size={}", userId, page.safeCurrent(), page.safeSize());
         assertUserIdMatch(userId);
-        IPage<FlowNotification> page = notificationMessageService.pageByUser(userId, current, size, type);
-        return Result.success(page);
+        IPage<FlowNotification> result = notificationMessageService.pageByUser(userId, (int) page.safeCurrent(), (int) page.safeSize(), type);
+        return Result.success(result);
     }
 
     @GetMapping("/unread-count")

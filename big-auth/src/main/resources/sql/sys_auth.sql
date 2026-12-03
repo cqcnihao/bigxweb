@@ -17,7 +17,8 @@
 CREATE TABLE IF NOT EXISTS `sys_user` (
     `id`              bigint       NOT NULL AUTO_INCREMENT,
     `username`        varchar(64)  NOT NULL COMMENT '登录账号',
-    `password`        varchar(128) NOT NULL COMMENT 'BCrypt 加密',
+    `password`        varchar(128) NOT NULL COMMENT 'BCrypt 加密（存在 salt 列时为 BCrypt(salt+明文)）',
+    `salt`            varchar(32)  DEFAULT NULL COMMENT '密码盐（hex 16B；BCrypt 自带盐外的第二重盐，存量数据为 NULL 兼容旧校验）',
     `nickname`        varchar(64)  DEFAULT NULL COMMENT '显示昵称',
     `avatar`          varchar(256) DEFAULT NULL COMMENT '头像URL',
     `email`           varchar(128) DEFAULT NULL COMMENT '邮箱',
@@ -231,6 +232,14 @@ VALUES (1, 0, '总公司', 'ROOT', 1, 1);
 -- admin 用户（密码: admin123）
 INSERT IGNORE INTO `sys_user` (`id`, `username`, `password`, `nickname`, `dept_id`, `tenant_id`, `status`)
 VALUES (1, 'admin', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', '超级管理员', 1, 'default', 1);
+
+-- =========================================================================
+-- 增量迁移：sys_user.salt（2026-12-03 高风险修复配套）
+-- 存量库执行（新库跑上面的 CREATE TABLE 已含该列，勿重复执行）：
+ALTER TABLE `sys_user`
+    ADD COLUMN `salt` varchar(32) DEFAULT NULL COMMENT '密码盐（hex 16B）' AFTER `password`;
+-- 存量数据 salt 保持 NULL：登录校验兼容无盐旧哈希；用户下次改密/被重置时自动写入盐
+-- =========================================================================
 
 -- 角色
 INSERT IGNORE INTO `sys_role` (`id`, `role_code`, `role_name`, `description`, `sort`, `data_scope`, `status`) VALUES

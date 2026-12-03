@@ -23,6 +23,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.security.SecureRandom;
+import java.util.HexFormat;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -55,6 +57,9 @@ public class UserServiceImpl implements UserService {
 
     /** 内置超级管理员角色编码 */
     private static final String ADMIN_ROLE_CODE = "admin";
+
+    /** 密码盐随机源 */
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final SysUserMapper userMapper;
     private final SysRoleMapper roleMapper;
@@ -110,7 +115,8 @@ public class UserServiceImpl implements UserService {
         SysUser user = new SysUser();
         user.setUsername(dto.getUsername());
         user.setNickname(dto.getNickname());
-        user.setPassword(BCrypt.hashpw(password, BCrypt.gensalt()));
+        user.setSalt(newSalt());
+        user.setPassword(hashPassword(user.getSalt(), password));
         user.setEmail(dto.getEmail());
         user.setPhone(dto.getPhone());
         user.setDeptId(dto.getDeptId());
@@ -131,6 +137,12 @@ public class UserServiceImpl implements UserService {
         if (user == null) {
             throw new BusinessException("404", "用户不存在");
         }
+        // 纵深防御（高风险#2）：目标为内置 admin 时仅允许 admin 本人操作，
+        // 防止持有 auth:user:update 权限的低权角色篡改 admin 密码/禁用 admin
+        if (dto.getUserId() == ADMIN_USER_ID
+                && StpUtil.getLoginIdAsLong() != ADMIN_USER_ID) {
+            throw new BusinessException("403", "内置管理员账号仅允许本人修改");
+        }
         // username 不可修改（前端编辑态已禁用，后端双保险忽略该字段）
         if (StringUtils.hasText(dto.getNickname())) {
             user.setNickname(dto.getNickname());
@@ -140,7 +152,8 @@ public class UserServiceImpl implements UserService {
             if (password.length() < 4 || password.length() > 128) {
                 throw new BusinessException("400", "密码长度 4-128 位");
             }
-            user.setPassword(BCrypt.hashpw(password, BCrypt.gensalt()));
+            user.setSalt(newSalt());
+            user.setPassword(hashPassword(user.getSalt(), password));
         }
         user.setEmail(dto.getEmail());
         user.setPhone(dto.getPhone());
@@ -180,6 +193,10 @@ public class UserServiceImpl implements UserService {
         }
         if (userId == StpUtil.getLoginIdAsLong()) {
             throw new BusinessException("403", "不能踢出当前登录账号");
+        }
+        // 纵深防御（高风险#2）：admin 不可被其他账号踢下线
+        if (userId == ADMIN_USER_ID) {
+            throw new BusinessException("403", "内置管理员不允许被踢出");
         }
         SysUser user = userMapper.selectById(userId);
         if (user == null) {
@@ -229,11 +246,16 @@ public class UserServiceImpl implements UserService {
         if (userId == null) {
             throw new BusinessException("400", "userId 不能为空");
         }
+        // 纵深防御（高风险#2）：admin 密码不允许经重置入口降级为已知初始值
+        if (userId == ADMIN_USER_ID) {
+            throw new BusinessException("403", "内置管理员密码不允许重置，请登录后自行修改");
+        }
         SysUser user = userMapper.selectById(userId);
         if (user == null) {
             throw new BusinessException("404", "用户不存在");
         }
-        user.setPassword(BCrypt.hashpw(DEFAULT_PASSWORD, BCrypt.gensalt()));
+        user.setSalt(newSalt());
+        user.setPassword(hashPassword(user.getSalt(), DEFAULT_PASSWORD));
         userMapper.updateById(user);
         log.warn("用户 {} (id={}) 密码已被重置为初始密码", user.getUsername(), userId);
     }
@@ -241,6 +263,18 @@ public class UserServiceImpl implements UserService {
     // ------------------------------------------------------------------
     // 内部方法
     // ------------------------------------------------------------------
+
+    /** 生成 16 字节 hex 密码盐（登录侧校验 BCrypt(salt+明文) 与之配对） */
+    private String newSalt() {
+        byte[] bytes = new byte[16];
+        SECURE_RANDOM.nextBytes(bytes);
+        return HexFormat.of().formatHex(bytes);
+    }
+
+    /** 加盐 BCrypt：hash = BCrypt(salt + 明文)。salt 为空时退化为纯 BCrypt（不应发生） */
+    private String hashPassword(String salt, String rawPassword) {
+        return BCrypt.hashpw(salt + rawPassword, BCrypt.gensalt());
+    }
 
     private UserVO toVO(SysUser user) {
         UserVO vo = new UserVO();

@@ -25,10 +25,12 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public class SaTokenWebConfig implements WebMvcConfigurer {
 
-    /** 免登录白名单：登录/注册/验证码/文档/健康检查/静态资源 */
+    /** 免登录白名单：登录/注册/验证码/文档/健康探针/静态资源。
+     *  actuator 仅放行 health（liveness/readiness 探针必需），env/heapdump 等
+     *  敏感端点一律要求登录——防止直连服务端口探测（高风险#3 修复） */
     private static final String[] LOGIN_EXCLUDES = {
-            "/auth/login", "/auth/register", "/auth/captcha/**",
-            "/error", "/actuator/**",
+            "/auth/login", "/auth/captcha/**",
+            "/error", "/actuator/health", "/actuator/health/**",
             "/doc.html", "/v3/api-docs/**", "/webjars/**", "/favicon.ico"
     };
 

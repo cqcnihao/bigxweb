@@ -7,6 +7,7 @@ import com.cqcnihao.bigx.auth.dto.UserDTO;
 import com.cqcnihao.bigx.auth.dto.UserVO;
 import com.cqcnihao.bigx.auth.service.UserService;
 import com.cqcnihao.bigx.common.Result;
+import com.cqcnihao.bigx.common.dto.PageDTO;
 import com.cqcnihao.bigx.encrypt.annotation.SmEncrypt;
 import com.cqcnihao.bigx.web.common.annotation.OperationLog;
 import com.cqcnihao.bigx.web.common.controller.BaseController;
@@ -40,10 +41,9 @@ public class SysUserController extends BaseController {
     @SaCheckPermission("auth:user:list")
     @OperationLog(module = "用户管理", operationType = "query", description = "分页查询用户")
     public Result<IPage<UserVO>> page(
-            @RequestParam(value = "current", defaultValue = "1") long current,
-            @RequestParam(value = "size", defaultValue = "10") long size,
+            PageDTO page,
             @RequestParam(required = false) String keyword) {
-        return Result.success(userService.page(current, size, keyword));
+        return Result.success(userService.page(page.safeCurrent(), page.safeSize(), keyword));
     }
 
     @Operation(summary = "根据 ID 查询用户")

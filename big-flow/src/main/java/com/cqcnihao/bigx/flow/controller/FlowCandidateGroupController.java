@@ -4,6 +4,7 @@ import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.cqcnihao.bigx.common.Result;
+import com.cqcnihao.bigx.common.dto.PageDTO;
 import com.cqcnihao.bigx.encrypt.annotation.SmEncrypt;
 import com.cqcnihao.bigx.web.common.controller.BaseController;
 import com.cqcnihao.bigx.web.common.annotation.OperationLog;
@@ -44,12 +45,11 @@ public class FlowCandidateGroupController extends BaseController {
     @Operation(summary = "分页查询候选组列表", description = "支持按组编码或组名称关键词搜索")
     @SaCheckPermission("flow:candidate-group:list")
     public Result<IPage<FlowCandidateGroup>> page(
-            @Parameter(description = "页码", example = "1") @RequestParam(defaultValue = "1") int current,
-            @Parameter(description = "每页大小", example = "10") @RequestParam(defaultValue = "10") int size,
+            PageDTO page,
             @Parameter(description = "关键词") @RequestParam(required = false) String keyword) {
-        log.info("分页查询候选组: current={}, size={}, keyword={}", current, size, keyword);
-        IPage<FlowCandidateGroup> page = candidateGroupService.pageGroups(current, size, keyword);
-        return Result.success(page);
+        log.info("分页查询候选组: current={}, size={}, keyword={}", page.safeCurrent(), page.safeSize(), keyword);
+        IPage<FlowCandidateGroup> result = candidateGroupService.pageGroups((int) page.safeCurrent(), (int) page.safeSize(), keyword);
+        return Result.success(result);
     }
 
     /**

@@ -3,6 +3,7 @@ package com.cqcnihao.bigx.flow.controller;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.cqcnihao.bigx.common.Result;
+import com.cqcnihao.bigx.common.dto.PageDTO;
 import com.cqcnihao.bigx.encrypt.annotation.SmEncrypt;
 import com.cqcnihao.bigx.web.common.controller.BaseController;
 import com.cqcnihao.bigx.web.common.annotation.OperationLog;
@@ -92,11 +93,10 @@ public class FlowMigrationController extends BaseController {
     @Operation(summary = "查询已归档实例", description = "分页查询已归档的流程实例")
     @SaCheckPermission("flow:migration:list")
     public Result<Map<String, Object>> listArchivedInstances(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
-            @Parameter(description = "每页数量") @RequestParam(defaultValue = "10") int size,
+            PageDTO page,
             @Parameter(description = "关键词") @RequestParam(required = false) String keyword) {
-        log.info("查询已归档实例: current={}, size={}", current, size);
-        return Result.success(flowMigrationService.listArchivedInstances(current, size, keyword));
+        log.info("查询已归档实例: current={}, size={}", page.safeCurrent(), page.safeSize());
+        return Result.success(flowMigrationService.listArchivedInstances((int) page.safeCurrent(), (int) page.safeSize(), keyword));
     }
 
     @PostMapping("/restore/{instanceId}")

@@ -38,6 +38,12 @@ const routes = [
         component: () => import('@/views/InvoiceList.vue'),
         meta: { title: '发票管理', icon: 'Document', group: '业务管理', permission: 'business:invoice:view' }
       },
+      {
+        path: 'ocr',
+        name: 'OcrDemo',
+        component: () => import('@/views/business/OcrDemo.vue'),
+        meta: { title: '离网 OCR 识别', icon: 'View', group: '业务管理' }
+      },
 
       {
         path: 'auth/user',

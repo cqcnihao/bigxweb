@@ -5,6 +5,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.cqcnihao.bigx.common.Result;
+import com.cqcnihao.bigx.common.dto.PageDTO;
 import com.cqcnihao.bigx.encrypt.annotation.SmEncrypt;
 import com.cqcnihao.bigx.web.common.controller.BaseController;
 import com.cqcnihao.bigx.web.common.annotation.OperationLog;
@@ -128,15 +129,14 @@ public class FlowInstanceController extends BaseController {
     @Operation(summary = "分页查询流程实例", description = "支持分页的流程实例列表查询")
     @SaCheckPermission("flow:instance:list")
     public Result<IPage<FlowInstance>> page(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int size,
+            PageDTO page,
             @Parameter(description = "流程定义ID") @RequestParam(required = false) Long flowDefinitionId,
             @Parameter(description = "状态") @RequestParam(required = false) Integer status,
             @Parameter(description = "发起人ID") @RequestParam(required = false) Long startUserId) {
         log.info("分页查询流程实例: current={}, size={}, flowDefinitionId={}, status={}, startUserId={}",
-                current, size, flowDefinitionId, status, startUserId);
-        IPage<FlowInstance> page = flowInstanceService.pageInstances(current, size, flowDefinitionId, status, startUserId);
-        return Result.success(page);
+                page.safeCurrent(), page.safeSize(), flowDefinitionId, status, startUserId);
+        IPage<FlowInstance> result = flowInstanceService.pageInstances((int) page.safeCurrent(), (int) page.safeSize(), flowDefinitionId, status, startUserId);
+        return Result.success(result);
     }
 
     /**
@@ -161,14 +161,13 @@ public class FlowInstanceController extends BaseController {
     @Operation(summary = "分页查询我的流程", description = "分页查询当前用户发起的流程实例")
     @SaCheckPermission("flow:instance:my")
     public Result<IPage<FlowInstance>> myInstancesPage(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int size,
             @Parameter(description = "用户ID") @RequestParam Long userId,
+            PageDTO page,
             @Parameter(description = "状态") @RequestParam(required = false) Integer status) {
-        log.info("分页查询我的流程: current={}, size={}, userId={}, status={}", current, size, userId, status);
+        log.info("分页查询我的流程: current={}, size={}, userId={}, status={}", page.safeCurrent(), page.safeSize(), userId, status);
         assertUserIdMatch(String.valueOf(userId));
-        IPage<FlowInstance> page = flowInstanceService.pageInstances(current, size, null, status, userId);
-        return Result.success(page);
+        IPage<FlowInstance> result = flowInstanceService.pageInstances((int) page.safeCurrent(), (int) page.safeSize(), null, status, userId);
+        return Result.success(result);
     }
 
     /**
@@ -178,18 +177,17 @@ public class FlowInstanceController extends BaseController {
     @Operation(summary = "分页查询实例（时间范围）", description = "支持时间范围的流程实例分页查询")
     @SaCheckPermission("flow:instance:list")
     public Result<IPage<FlowInstance>> pageByTimeRange(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int size,
+            PageDTO page,
             @Parameter(description = "流程定义ID") @RequestParam(required = false) Long flowDefinitionId,
             @Parameter(description = "状态") @RequestParam(required = false) Integer status,
             @Parameter(description = "发起人ID") @RequestParam(required = false) Long startUserId,
             @Parameter(description = "开始时间起") @RequestParam(required = false) String startTimeFrom,
             @Parameter(description = "开始时间止") @RequestParam(required = false) String startTimeTo) {
-        log.info("分页查询实例(时间范围): current={}, size={}, from={}, to={}", current, size, startTimeFrom, startTimeTo);
+        log.info("分页查询实例(时间范围): current={}, size={}, from={}, to={}", page.safeCurrent(), page.safeSize(), startTimeFrom, startTimeTo);
         LocalDateTime from = parseDateTime(startTimeFrom);
         LocalDateTime to = parseDateTime(startTimeTo);
-        IPage<FlowInstance> page = flowInstanceService.pageInstances(current, size, flowDefinitionId, status, startUserId, from, to);
-        return Result.success(page);
+        IPage<FlowInstance> result = flowInstanceService.pageInstances((int) page.safeCurrent(), (int) page.safeSize(), flowDefinitionId, status, startUserId, from, to);
+        return Result.success(result);
     }
 
     private LocalDateTime parseDateTime(String s) {
@@ -204,13 +202,12 @@ public class FlowInstanceController extends BaseController {
     @Operation(summary = "全局搜索流程实例", description = "按标题、业务主键、发起人姓名模糊搜索")
     @SaCheckPermission("flow:instance:list")
     public Result<IPage<FlowInstance>> search(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int size,
+            PageDTO page,
             @Parameter(description = "关键词") @RequestParam(required = false) String keyword,
             @Parameter(description = "状态") @RequestParam(required = false) Integer status) {
         log.info("全局搜索流程实例: keyword={}, status={}", keyword, status);
-        IPage<FlowInstance> page = flowInstanceService.searchInstances(current, size, keyword, status);
-        return Result.success(page);
+        IPage<FlowInstance> result = flowInstanceService.searchInstances((int) page.safeCurrent(), (int) page.safeSize(), keyword, status);
+        return Result.success(result);
     }
 
     /**

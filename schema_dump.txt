@@ -1,11 +1,11 @@
 ============================================================
-  ËøûÊé•: jdbc:mysql://127.0.0.1:3306/cqc_db?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
-  Áî®Êà∑: cqcnihao
-  ËæìÂá∫Êñá‰ª∂: D:\bigxweb\schema_dump.txt
+  ¡¨Ω”: jdbc:mysql://127.0.0.1:3306/cqc_db
+  ”√ªß: cqcnihao
+   ‰≥ˆŒƒº˛: D:\bigxweb\schema_dump.txt
 ============================================================
-  Êï∞ÊçÆÂ∫ì: cqc_db
-  Ë°®Êï∞Èáè: 18
-  Ë°®ÂàóË°®: [big_vault_audit_log, big_vault_policy, big_vault_rotation_record, big_vault_rotation_rule, netty_chat_message, operation_log, scheduled_execution_logs, scheduled_tasks, sys_dept, sys_login_log, sys_menu, sys_permission, sys_role, sys_role_menu, sys_role_permission, sys_tenant, sys_user, sys_user_role]
+   ˝æ›ø‚: cqc_db
+  ±Ì ˝¡ø: 33
+  ±Ì¡–±Ì: [big_vault_audit_log, big_vault_policy, big_vault_rotation_record, big_vault_rotation_rule, netty_chat_message, operation_log, qrtz_blob_triggers, qrtz_calendars, qrtz_cron_triggers, qrtz_fired_triggers, qrtz_job_details, qrtz_locks, qrtz_paused_trigger_grps, qrtz_scheduler_state, qrtz_simple_triggers, qrtz_simprop_triggers, qrtz_triggers, scheduled_execution_logs, scheduled_tasks, sys_dept, sys_dept_role, sys_dict_data, sys_dict_data_lang, sys_dict_type, sys_login_log, sys_menu, sys_permission, sys_role, sys_role_menu, sys_role_permission, sys_tenant, sys_user, sys_user_role]
 
 ------------------------------------------------------------
   TABLE: big_vault_audit_log
@@ -13,18 +13,18 @@
   [DDL]
     CREATE TABLE `big_vault_audit_log` (
       `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-      `trace_id` varchar(64) DEFAULT NULL COMMENT 'ÈìæË∑ØID',
-      `operator_id` varchar(64) DEFAULT NULL COMMENT 'Êìç‰Ωú‰∫∫ID',
-      `operator_name` varchar(128) DEFAULT NULL COMMENT 'Êìç‰Ωú‰∫∫ÂßìÂêç',
-      `client_ip` varchar(64) DEFAULT NULL COMMENT 'ÂÆ¢Êà∑Á´ØIP',
+      `trace_id` varchar(64) DEFAULT NULL COMMENT '¡¥¬∑ID',
+      `operator_id` varchar(64) DEFAULT NULL COMMENT '≤Ÿ◊˜»ÀID',
+      `operator_name` varchar(128) DEFAULT NULL COMMENT '≤Ÿ◊˜»À–’√˚',
+      `client_ip` varchar(64) DEFAULT NULL COMMENT 'øÕªß∂ÀIP',
       `user_agent` varchar(512) DEFAULT NULL COMMENT 'UA',
       `module` varchar(32) NOT NULL DEFAULT 'vault',
       `operation` varchar(64) NOT NULL,
       `resource` varchar(255) DEFAULT NULL,
       `request_method` varchar(16) DEFAULT NULL,
       `request_uri` varchar(512) DEFAULT NULL,
-      `request_params` mediumtext COMMENT 'ËØ∑Ê±ÇÂèÇÊï∞JSONÔºåÊà™Êñ≠Â≠òÂÇ®',
-      `vault_path` varchar(255) DEFAULT NULL COMMENT 'ËÆøÈóÆÁöÑVaultË∑ØÂæÑ',
+      `request_params` mediumtext COMMENT '«Î«Û≤Œ ˝JSON£¨Ωÿ∂œ¥Ê¥¢',
+      `vault_path` varchar(255) DEFAULT NULL COMMENT '∑√Œ µƒVault¬∑æ∂',
       `status` varchar(16) NOT NULL DEFAULT 'SUCCESS',
       `error_message` varchar(1024) DEFAULT NULL,
       `duration_ms` bigint DEFAULT NULL,
@@ -34,7 +34,7 @@
       KEY `idx_operation` (`operation`),
       KEY `idx_vault_path` (`vault_path`),
       KEY `idx_create_time` (`create_time`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='VaultÂÆ°ËÆ°Êó•Âøó'
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Vault…Ûº∆»’÷æ'
 
   [COLUMNS]
     Field              sssss
@@ -85,7 +85,7 @@
       PRIMARY KEY (`id`),
       KEY `idx_principal` (`principal_type`,`principal_id`),
       KEY `idx_path_pattern` (`vault_path_pattern`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='VaultÁªÜÁ≤íÂ∫¶ÊùÉÈôêÁ≠ñÁï•'
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Vaultœ∏¡£∂»»®œﬁ≤ﬂ¬‘'
 
   [COLUMNS]
     Field                                          sssss
@@ -132,7 +132,7 @@
       PRIMARY KEY (`id`),
       KEY `idx_target` (`engine_type`,`target_name`),
       KEY `idx_execute_time` (`execute_time`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='ÂØÜÈí•ËΩÆÊç¢ËÆ∞ÂΩï'
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='√‹‘ø¬÷ªªº«¬º'
 
   [COLUMNS]
     Field              sssss
@@ -169,7 +169,7 @@
       `engine_type` varchar(16) NOT NULL COMMENT 'kv/transit',
       `target_name_pattern` varchar(255) NOT NULL,
       `cron_expression` varchar(64) DEFAULT NULL,
-      `rotation_period_hours` int DEFAULT NULL COMMENT 'ËΩÆÊç¢Âë®Êúü(Â∞èÊó∂)',
+      `rotation_period_hours` int DEFAULT NULL COMMENT '¬÷ªª÷‹∆⁄(–° ±)',
       `advance_alert_days` int DEFAULT '3',
       `keep_versions` int NOT NULL DEFAULT '10',
       `callback_url` varchar(512) DEFAULT NULL,
@@ -182,7 +182,7 @@
       PRIMARY KEY (`id`),
       KEY `idx_engine` (`engine_type`),
       KEY `idx_next` (`next_rotation_time`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='ÂØÜÈí•ËΩÆÊç¢ËßÑÂàô'
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='√‹‘ø¬÷ªªπÊ‘Ú'
 
   [COLUMNS]
     Field                                          sssss
@@ -215,19 +215,19 @@
   [DDL]
     CREATE TABLE `netty_chat_message` (
       `id` bigint NOT NULL AUTO_INCREMENT,
-      `room_id` varchar(64) COLLATE utf8mb4_general_ci DEFAULT 'default' COMMENT 'ÊàøÈó¥ID',
-      `from_user_id` varchar(64) COLLATE utf8mb4_general_ci NOT NULL COMMENT 'ÂèëÈÄÅËÄÖID',
-      `to_user_id` varchar(64) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'Êé•Êî∂ËÄÖID(ÁßÅËÅä)',
-      `content` text COLLATE utf8mb4_general_ci NOT NULL COMMENT 'Ê∂àÊÅØÂÜÖÂÆπ',
-      `message_type` varchar(32) COLLATE utf8mb4_general_ci DEFAULT 'text' COMMENT 'Ê∂àÊÅØÁ±ªÂûã: text/encrypt/system',
-      `algorithm` varchar(16) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'Âä†ÂØÜÁÆóÊ≥ï: aes/rsa/sm4',
-      `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'ÂàõÂª∫Êó∂Èó¥',
-      `deleted` tinyint NOT NULL DEFAULT '0' COMMENT 'ÈÄªËæëÂà†Èô§',
+      `room_id` varchar(64) COLLATE utf8mb4_general_ci DEFAULT 'default' COMMENT '∑øº‰ID',
+      `from_user_id` varchar(64) COLLATE utf8mb4_general_ci NOT NULL COMMENT '∑¢ÀÕ’ﬂID',
+      `to_user_id` varchar(64) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'Ω” ’’ﬂID(ÀΩ¡ƒ)',
+      `content` text COLLATE utf8mb4_general_ci NOT NULL COMMENT 'œ˚œ¢ƒ⁄»›',
+      `message_type` varchar(32) COLLATE utf8mb4_general_ci DEFAULT 'text' COMMENT 'œ˚œ¢¿‡–Õ: text/encrypt/system',
+      `algorithm` varchar(16) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'º”√‹À„∑®: aes/rsa/sm4',
+      `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '¥¥Ω® ±º‰',
+      `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '¬ﬂº≠…æ≥˝',
       PRIMARY KEY (`id`),
       KEY `idx_room_id` (`room_id`),
       KEY `idx_from_user` (`from_user_id`),
       KEY `idx_create_time` (`create_time`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='NettyËÅäÂ§©Ê∂àÊÅØË°®'
+    ) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Netty¡ƒÃÏœ˚œ¢±Ì'
 
   [COLUMNS]
     Field              sssss
@@ -255,31 +255,31 @@
   [DDL]
     CREATE TABLE `operation_log` (
       `id` bigint NOT NULL AUTO_INCREMENT,
-      `request_method` varchar(16) DEFAULT NULL COMMENT 'ËØ∑Ê±ÇÊñπÊ≥ï GET/POST/PUT/DELETE',
-      `request_uri` varchar(512) DEFAULT NULL COMMENT 'ËØ∑Ê±Ç URI',
-      `client_ip` varchar(64) DEFAULT NULL COMMENT 'ÂÆ¢Êà∑Á´Ø IP',
-      `client_id` varchar(128) DEFAULT NULL COMMENT 'ÂÆ¢Êà∑Á´ØÊ†áËØÜ X-Client-Id',
-      `user_id` varchar(128) DEFAULT NULL COMMENT 'Áî®Êà∑Ê†áËØÜ X-User-Id',
-      `request_params` text COMMENT 'ËØ∑Ê±ÇÂèÇÊï∞ JSON',
-      `request_headers` varchar(512) DEFAULT NULL COMMENT 'ËØ∑Ê±ÇÂ§¥ÊëòË¶Å JSON',
-      `response_status` varchar(16) DEFAULT NULL COMMENT 'ÂìçÂ∫îÁä∂ÊÄÅ SUCCESS/FAIL/ERROR',
-      `response_code` varchar(32) DEFAULT NULL COMMENT 'ÂìçÂ∫îÁ†Å',
-      `response_data` text COMMENT 'ÂìçÂ∫îÊï∞ÊçÆ JSONÔºàÊà™Êñ≠Â≠òÂÇ®Ôºâ',
-      `error_message` varchar(512) DEFAULT NULL COMMENT 'ÂºÇÂ∏∏‰ø°ÊÅØ',
-      `module` varchar(128) DEFAULT NULL COMMENT 'ÊâÄÂ±ûÊ®°Âùó',
-      `operation_type` varchar(32) DEFAULT NULL COMMENT 'Êìç‰ΩúÁ±ªÂûã QUERY/CREATE/UPDATE/DELETE',
-      `description` varchar(512) DEFAULT NULL COMMENT 'Êìç‰ΩúÊèèËø∞',
-      `execution_time` bigint DEFAULT NULL COMMENT 'ÊâßË°åËÄóÊó∂ (ms)',
-      `trace_id` varchar(128) DEFAULT NULL COMMENT 'ÈìæË∑ØËøΩË∏™ ID X-Trace-Id',
-      `request_from` varchar(64) DEFAULT NULL COMMENT 'ËØ∑Ê±ÇÊù•Ê∫ê X-Request-From',
-      `api_version` varchar(32) DEFAULT NULL COMMENT 'API ÁâàÊú¨ X-Api-Version',
-      `service_name` varchar(64) DEFAULT NULL COMMENT 'ÊúçÂä°ÂêçÁß∞',
-      `create_time` datetime DEFAULT NULL COMMENT 'ËÆ∞ÂΩïÂàõÂª∫Êó∂Èó¥',
+      `request_method` varchar(16) DEFAULT NULL COMMENT '«Î«Û∑Ω∑® GET/POST/PUT/DELETE',
+      `request_uri` varchar(512) DEFAULT NULL COMMENT '«Î«Û URI',
+      `client_ip` varchar(64) DEFAULT NULL COMMENT 'øÕªß∂À IP',
+      `client_id` varchar(128) DEFAULT NULL COMMENT 'øÕªß∂À±Í ∂ X-Client-Id',
+      `user_id` varchar(128) DEFAULT NULL COMMENT '”√ªß±Í ∂ X-User-Id',
+      `request_params` text COMMENT '«Î«Û≤Œ ˝ JSON',
+      `request_headers` varchar(512) DEFAULT NULL COMMENT '«Î«ÛÕ∑’™“™ JSON',
+      `response_status` varchar(16) DEFAULT NULL COMMENT 'œÏ”¶◊¥Ã¨ SUCCESS/FAIL/ERROR',
+      `response_code` varchar(32) DEFAULT NULL COMMENT 'œÏ”¶¬Î',
+      `response_data` text COMMENT 'œÏ”¶ ˝æ› JSON£®Ωÿ∂œ¥Ê¥¢£©',
+      `error_message` varchar(512) DEFAULT NULL COMMENT '“Ï≥£–≈œ¢',
+      `module` varchar(128) DEFAULT NULL COMMENT 'À˘ Ùƒ£øÈ',
+      `operation_type` varchar(32) DEFAULT NULL COMMENT '≤Ÿ◊˜¿‡–Õ QUERY/CREATE/UPDATE/DELETE',
+      `description` varchar(512) DEFAULT NULL COMMENT '≤Ÿ◊˜√Ë ˆ',
+      `execution_time` bigint DEFAULT NULL COMMENT '÷¥––∫ƒ ± (ms)',
+      `trace_id` varchar(128) DEFAULT NULL COMMENT '¡¥¬∑◊∑◊Ÿ ID X-Trace-Id',
+      `request_from` varchar(64) DEFAULT NULL COMMENT '«Î«Û¿¥‘¥ X-Request-From',
+      `api_version` varchar(32) DEFAULT NULL COMMENT 'API ∞Ê±æ X-Api-Version',
+      `service_name` varchar(64) DEFAULT NULL COMMENT '∑˛ŒÒ√˚≥∆',
+      `create_time` datetime DEFAULT NULL COMMENT 'º«¬º¥¥Ω® ±º‰',
       PRIMARY KEY (`id`),
       KEY `idx_create_time` (`create_time`),
       KEY `idx_module` (`module`),
       KEY `idx_trace_id` (`trace_id`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=55 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Êìç‰ΩúÊó•ÂøóÂÆ°ËÆ°Ë°®'
+    ) ENGINE=InnoDB AUTO_INCREMENT=949 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='≤Ÿ◊˜»’÷æ…Ûº∆±Ì'
 
   [COLUMNS]
     Field            sssss
@@ -314,92 +314,535 @@
     1    idx_trace_id                 N      trace_id            
 
 ------------------------------------------------------------
+  TABLE: qrtz_blob_triggers
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `qrtz_blob_triggers` (
+      `SCHED_NAME` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `TRIGGER_NAME` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `TRIGGER_GROUP` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `BLOB_DATA` blob,
+      PRIMARY KEY (`SCHED_NAME`,`TRIGGER_NAME`,`TRIGGER_GROUP`),
+      KEY `SCHED_NAME` (`SCHED_NAME`,`TRIGGER_NAME`,`TRIGGER_GROUP`),
+      CONSTRAINT `qrtz_blob_triggers_ibfk_1` FOREIGN KEY (`SCHED_NAME`, `TRIGGER_NAME`, `TRIGGER_GROUP`) REFERENCES `qrtz_triggers` (`SCHED_NAME`, `TRIGGER_NAME`, `TRIGGER_GROUP`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+
+  [COLUMNS]
+    Field          sssss
+    SCHED_NAME     sssss
+    TRIGGER_NAME   sssss
+    TRIGGER_GROUP  sssss
+    BLOB_DATA      sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      SCHED_NAME          
+    2    PRIMARY                      Y      TRIGGER_NAME        
+    3    PRIMARY                      Y      TRIGGER_GROUP       
+    1    SCHED_NAME                   N      SCHED_NAME          
+    2    SCHED_NAME                   N      TRIGGER_NAME        
+    3    SCHED_NAME                   N      TRIGGER_GROUP       
+
+------------------------------------------------------------
+  TABLE: qrtz_calendars
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `qrtz_calendars` (
+      `SCHED_NAME` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `CALENDAR_NAME` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `CALENDAR` blob NOT NULL,
+      PRIMARY KEY (`SCHED_NAME`,`CALENDAR_NAME`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+
+  [COLUMNS]
+    Field          sssss
+    SCHED_NAME     sssss
+    CALENDAR_NAME  sssss
+    CALENDAR       sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      SCHED_NAME          
+    2    PRIMARY                      Y      CALENDAR_NAME       
+
+------------------------------------------------------------
+  TABLE: qrtz_cron_triggers
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `qrtz_cron_triggers` (
+      `SCHED_NAME` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `TRIGGER_NAME` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `TRIGGER_GROUP` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `CRON_EXPRESSION` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `TIME_ZONE_ID` varchar(80) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+      PRIMARY KEY (`SCHED_NAME`,`TRIGGER_NAME`,`TRIGGER_GROUP`),
+      CONSTRAINT `qrtz_cron_triggers_ibfk_1` FOREIGN KEY (`SCHED_NAME`, `TRIGGER_NAME`, `TRIGGER_GROUP`) REFERENCES `qrtz_triggers` (`SCHED_NAME`, `TRIGGER_NAME`, `TRIGGER_GROUP`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+
+  [COLUMNS]
+    Field            sssss
+    SCHED_NAME       sssss
+    TRIGGER_NAME     sssss
+    TRIGGER_GROUP    sssss
+    CRON_EXPRESSION  sssss
+    TIME_ZONE_ID     sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      SCHED_NAME          
+    2    PRIMARY                      Y      TRIGGER_NAME        
+    3    PRIMARY                      Y      TRIGGER_GROUP       
+
+------------------------------------------------------------
+  TABLE: qrtz_fired_triggers
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `qrtz_fired_triggers` (
+      `SCHED_NAME` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `ENTRY_ID` varchar(95) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `TRIGGER_NAME` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `TRIGGER_GROUP` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `INSTANCE_NAME` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `FIRED_TIME` bigint NOT NULL,
+      `SCHED_TIME` bigint NOT NULL,
+      `PRIORITY` int NOT NULL,
+      `STATE` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `JOB_NAME` varchar(190) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+      `JOB_GROUP` varchar(190) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+      `IS_NONCONCURRENT` varchar(1) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+      `REQUESTS_RECOVERY` varchar(1) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+      PRIMARY KEY (`SCHED_NAME`,`ENTRY_ID`),
+      KEY `IDX_QRTZ_FT_TRIG_INST_NAME` (`SCHED_NAME`,`INSTANCE_NAME`),
+      KEY `IDX_QRTZ_FT_INST_JOB_REQ_RCVRY` (`SCHED_NAME`,`INSTANCE_NAME`,`REQUESTS_RECOVERY`),
+      KEY `IDX_QRTZ_FT_J_G` (`SCHED_NAME`,`JOB_NAME`,`JOB_GROUP`),
+      KEY `IDX_QRTZ_FT_JG` (`SCHED_NAME`,`JOB_GROUP`),
+      KEY `IDX_QRTZ_FT_T_G` (`SCHED_NAME`,`TRIGGER_NAME`,`TRIGGER_GROUP`),
+      KEY `IDX_QRTZ_FT_TG` (`SCHED_NAME`,`TRIGGER_GROUP`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+
+  [COLUMNS]
+    Field              sssss
+    SCHED_NAME         sssss
+    ENTRY_ID           sssss
+    TRIGGER_NAME       sssss
+    TRIGGER_GROUP      sssss
+    INSTANCE_NAME      sssss
+    FIRED_TIME         sssss
+    SCHED_TIME         sssss
+    PRIORITY           sssss
+    STATE              sssss
+    JOB_NAME           sssss
+    JOB_GROUP          sssss
+    IS_NONCONCURRENT   sssss
+    REQUESTS_RECOVERY  sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      SCHED_NAME          
+    2    PRIMARY                      Y      ENTRY_ID            
+    1    IDX_QRTZ_FT_TRIG_INST_NAME   N      SCHED_NAME          
+    2    IDX_QRTZ_FT_TRIG_INST_NAME   N      INSTANCE_NAME       
+    1    IDX_QRTZ_FT_INST_JOB_REQ_RCVRY N      SCHED_NAME          
+    2    IDX_QRTZ_FT_INST_JOB_REQ_RCVRY N      INSTANCE_NAME       
+    3    IDX_QRTZ_FT_INST_JOB_REQ_RCVRY N      REQUESTS_RECOVERY   
+    1    IDX_QRTZ_FT_J_G              N      SCHED_NAME          
+    2    IDX_QRTZ_FT_J_G              N      JOB_NAME            
+    3    IDX_QRTZ_FT_J_G              N      JOB_GROUP           
+    1    IDX_QRTZ_FT_JG               N      SCHED_NAME          
+    2    IDX_QRTZ_FT_JG               N      JOB_GROUP           
+    1    IDX_QRTZ_FT_T_G              N      SCHED_NAME          
+    2    IDX_QRTZ_FT_T_G              N      TRIGGER_NAME        
+    3    IDX_QRTZ_FT_T_G              N      TRIGGER_GROUP       
+    1    IDX_QRTZ_FT_TG               N      SCHED_NAME          
+    2    IDX_QRTZ_FT_TG               N      TRIGGER_GROUP       
+
+------------------------------------------------------------
+  TABLE: qrtz_job_details
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `qrtz_job_details` (
+      `SCHED_NAME` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `JOB_NAME` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `JOB_GROUP` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `DESCRIPTION` varchar(250) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+      `JOB_CLASS_NAME` varchar(250) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `IS_DURABLE` varchar(1) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `IS_NONCONCURRENT` varchar(1) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `IS_UPDATE_DATA` varchar(1) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `REQUESTS_RECOVERY` varchar(1) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `JOB_DATA` blob,
+      PRIMARY KEY (`SCHED_NAME`,`JOB_NAME`,`JOB_GROUP`),
+      KEY `IDX_QRTZ_J_REQ_RECOVERY` (`SCHED_NAME`,`REQUESTS_RECOVERY`),
+      KEY `IDX_QRTZ_J_GRP` (`SCHED_NAME`,`JOB_GROUP`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+
+  [COLUMNS]
+    Field              sssss
+    SCHED_NAME         sssss
+    JOB_NAME           sssss
+    JOB_GROUP          sssss
+    DESCRIPTION        sssss
+    JOB_CLASS_NAME     sssss
+    IS_DURABLE         sssss
+    IS_NONCONCURRENT   sssss
+    IS_UPDATE_DATA     sssss
+    REQUESTS_RECOVERY  sssss
+    JOB_DATA           sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      SCHED_NAME          
+    2    PRIMARY                      Y      JOB_NAME            
+    3    PRIMARY                      Y      JOB_GROUP           
+    1    IDX_QRTZ_J_REQ_RECOVERY      N      SCHED_NAME          
+    2    IDX_QRTZ_J_REQ_RECOVERY      N      REQUESTS_RECOVERY   
+    1    IDX_QRTZ_J_GRP               N      SCHED_NAME          
+    2    IDX_QRTZ_J_GRP               N      JOB_GROUP           
+
+------------------------------------------------------------
+  TABLE: qrtz_locks
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `qrtz_locks` (
+      `SCHED_NAME` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `LOCK_NAME` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL,
+      PRIMARY KEY (`SCHED_NAME`,`LOCK_NAME`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+
+  [COLUMNS]
+    Field         sssss
+    SCHED_NAME    sssss
+    LOCK_NAME     sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      SCHED_NAME          
+    2    PRIMARY                      Y      LOCK_NAME           
+
+------------------------------------------------------------
+  TABLE: qrtz_paused_trigger_grps
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `qrtz_paused_trigger_grps` (
+      `SCHED_NAME` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `TRIGGER_GROUP` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL,
+      PRIMARY KEY (`SCHED_NAME`,`TRIGGER_GROUP`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+
+  [COLUMNS]
+    Field          sssss
+    SCHED_NAME     sssss
+    TRIGGER_GROUP  sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      SCHED_NAME          
+    2    PRIMARY                      Y      TRIGGER_GROUP       
+
+------------------------------------------------------------
+  TABLE: qrtz_scheduler_state
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `qrtz_scheduler_state` (
+      `SCHED_NAME` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `INSTANCE_NAME` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `LAST_CHECKIN_TIME` bigint NOT NULL,
+      `CHECKIN_INTERVAL` bigint NOT NULL,
+      PRIMARY KEY (`SCHED_NAME`,`INSTANCE_NAME`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+
+  [COLUMNS]
+    Field              sssss
+    SCHED_NAME         sssss
+    INSTANCE_NAME      sssss
+    LAST_CHECKIN_TIME  sssss
+    CHECKIN_INTERVAL   sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      SCHED_NAME          
+    2    PRIMARY                      Y      INSTANCE_NAME       
+
+------------------------------------------------------------
+  TABLE: qrtz_simple_triggers
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `qrtz_simple_triggers` (
+      `SCHED_NAME` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `TRIGGER_NAME` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `TRIGGER_GROUP` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `REPEAT_COUNT` bigint NOT NULL,
+      `REPEAT_INTERVAL` bigint NOT NULL,
+      `TIMES_TRIGGERED` bigint NOT NULL,
+      PRIMARY KEY (`SCHED_NAME`,`TRIGGER_NAME`,`TRIGGER_GROUP`),
+      CONSTRAINT `qrtz_simple_triggers_ibfk_1` FOREIGN KEY (`SCHED_NAME`, `TRIGGER_NAME`, `TRIGGER_GROUP`) REFERENCES `qrtz_triggers` (`SCHED_NAME`, `TRIGGER_NAME`, `TRIGGER_GROUP`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+
+  [COLUMNS]
+    Field            sssss
+    SCHED_NAME       sssss
+    TRIGGER_NAME     sssss
+    TRIGGER_GROUP    sssss
+    REPEAT_COUNT     sssss
+    REPEAT_INTERVAL  sssss
+    TIMES_TRIGGERED  sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      SCHED_NAME          
+    2    PRIMARY                      Y      TRIGGER_NAME        
+    3    PRIMARY                      Y      TRIGGER_GROUP       
+
+------------------------------------------------------------
+  TABLE: qrtz_simprop_triggers
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `qrtz_simprop_triggers` (
+      `SCHED_NAME` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `TRIGGER_NAME` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `TRIGGER_GROUP` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `STR_PROP_1` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+      `STR_PROP_2` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+      `STR_PROP_3` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+      `INT_PROP_1` int DEFAULT NULL,
+      `INT_PROP_2` int DEFAULT NULL,
+      `LONG_PROP_1` bigint DEFAULT NULL,
+      `LONG_PROP_2` bigint DEFAULT NULL,
+      `DEC_PROP_1` decimal(13,4) DEFAULT NULL,
+      `DEC_PROP_2` decimal(13,4) DEFAULT NULL,
+      `BOOL_PROP_1` varchar(1) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+      `BOOL_PROP_2` varchar(1) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+      PRIMARY KEY (`SCHED_NAME`,`TRIGGER_NAME`,`TRIGGER_GROUP`),
+      CONSTRAINT `qrtz_simprop_triggers_ibfk_1` FOREIGN KEY (`SCHED_NAME`, `TRIGGER_NAME`, `TRIGGER_GROUP`) REFERENCES `qrtz_triggers` (`SCHED_NAME`, `TRIGGER_NAME`, `TRIGGER_GROUP`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+
+  [COLUMNS]
+    Field          sssss
+    SCHED_NAME     sssss
+    TRIGGER_NAME   sssss
+    TRIGGER_GROUP  sssss
+    STR_PROP_1     sssss
+    STR_PROP_2     sssss
+    STR_PROP_3     sssss
+    INT_PROP_1     sssss
+    INT_PROP_2     sssss
+    LONG_PROP_1    sssss
+    LONG_PROP_2    sssss
+    DEC_PROP_1     sssss
+    DEC_PROP_2     sssss
+    BOOL_PROP_1    sssss
+    BOOL_PROP_2    sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      SCHED_NAME          
+    2    PRIMARY                      Y      TRIGGER_NAME        
+    3    PRIMARY                      Y      TRIGGER_GROUP       
+
+------------------------------------------------------------
+  TABLE: qrtz_triggers
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `qrtz_triggers` (
+      `SCHED_NAME` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `TRIGGER_NAME` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `TRIGGER_GROUP` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `JOB_NAME` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `JOB_GROUP` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `DESCRIPTION` varchar(250) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+      `NEXT_FIRE_TIME` bigint DEFAULT NULL,
+      `PREV_FIRE_TIME` bigint DEFAULT NULL,
+      `PRIORITY` int DEFAULT NULL,
+      `TRIGGER_STATE` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `TRIGGER_TYPE` varchar(8) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `START_TIME` bigint NOT NULL,
+      `END_TIME` bigint DEFAULT NULL,
+      `CALENDAR_NAME` varchar(190) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+      `MISFIRE_INSTR` smallint DEFAULT NULL,
+      `JOB_DATA` blob,
+      PRIMARY KEY (`SCHED_NAME`,`TRIGGER_NAME`,`TRIGGER_GROUP`),
+      KEY `IDX_QRTZ_T_J` (`SCHED_NAME`,`JOB_NAME`,`JOB_GROUP`),
+      KEY `IDX_QRTZ_T_JG` (`SCHED_NAME`,`JOB_GROUP`),
+      KEY `IDX_QRTZ_T_C` (`SCHED_NAME`,`CALENDAR_NAME`),
+      KEY `IDX_QRTZ_T_G` (`SCHED_NAME`,`TRIGGER_GROUP`),
+      KEY `IDX_QRTZ_T_STATE` (`SCHED_NAME`,`TRIGGER_STATE`),
+      KEY `IDX_QRTZ_T_N_STATE` (`SCHED_NAME`,`TRIGGER_NAME`,`TRIGGER_GROUP`,`TRIGGER_STATE`),
+      KEY `IDX_QRTZ_T_N_G_STATE` (`SCHED_NAME`,`TRIGGER_GROUP`,`TRIGGER_STATE`),
+      KEY `IDX_QRTZ_T_NEXT_FIRE_TIME` (`SCHED_NAME`,`NEXT_FIRE_TIME`),
+      KEY `IDX_QRTZ_T_NFT_ST` (`SCHED_NAME`,`TRIGGER_STATE`,`NEXT_FIRE_TIME`),
+      KEY `IDX_QRTZ_T_NFT_MISFIRE` (`SCHED_NAME`,`MISFIRE_INSTR`,`NEXT_FIRE_TIME`),
+      KEY `IDX_QRTZ_T_NFT_ST_MISFIRE` (`SCHED_NAME`,`MISFIRE_INSTR`,`NEXT_FIRE_TIME`,`TRIGGER_STATE`),
+      KEY `IDX_QRTZ_T_NFT_ST_MISFIRE_GRP` (`SCHED_NAME`,`MISFIRE_INSTR`,`NEXT_FIRE_TIME`,`TRIGGER_GROUP`,`TRIGGER_STATE`),
+      CONSTRAINT `qrtz_triggers_ibfk_1` FOREIGN KEY (`SCHED_NAME`, `JOB_NAME`, `JOB_GROUP`) REFERENCES `qrtz_job_details` (`SCHED_NAME`, `JOB_NAME`, `JOB_GROUP`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+
+  [COLUMNS]
+    Field           sssss
+    SCHED_NAME      sssss
+    TRIGGER_NAME    sssss
+    TRIGGER_GROUP   sssss
+    JOB_NAME        sssss
+    JOB_GROUP       sssss
+    DESCRIPTION     sssss
+    NEXT_FIRE_TIME  sssss
+    PREV_FIRE_TIME  sssss
+    PRIORITY        sssss
+    TRIGGER_STATE   sssss
+    TRIGGER_TYPE    sssss
+    START_TIME      sssss
+    END_TIME        sssss
+    CALENDAR_NAME   sssss
+    MISFIRE_INSTR   sssss
+    JOB_DATA        sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      SCHED_NAME          
+    2    PRIMARY                      Y      TRIGGER_NAME        
+    3    PRIMARY                      Y      TRIGGER_GROUP       
+    1    IDX_QRTZ_T_J                 N      SCHED_NAME          
+    2    IDX_QRTZ_T_J                 N      JOB_NAME            
+    3    IDX_QRTZ_T_J                 N      JOB_GROUP           
+    1    IDX_QRTZ_T_JG                N      SCHED_NAME          
+    2    IDX_QRTZ_T_JG                N      JOB_GROUP           
+    1    IDX_QRTZ_T_C                 N      SCHED_NAME          
+    2    IDX_QRTZ_T_C                 N      CALENDAR_NAME       
+    1    IDX_QRTZ_T_G                 N      SCHED_NAME          
+    2    IDX_QRTZ_T_G                 N      TRIGGER_GROUP       
+    1    IDX_QRTZ_T_STATE             N      SCHED_NAME          
+    2    IDX_QRTZ_T_STATE             N      TRIGGER_STATE       
+    1    IDX_QRTZ_T_N_STATE           N      SCHED_NAME          
+    2    IDX_QRTZ_T_N_STATE           N      TRIGGER_NAME        
+    3    IDX_QRTZ_T_N_STATE           N      TRIGGER_GROUP       
+    4    IDX_QRTZ_T_N_STATE           N      TRIGGER_STATE       
+    1    IDX_QRTZ_T_N_G_STATE         N      SCHED_NAME          
+    2    IDX_QRTZ_T_N_G_STATE         N      TRIGGER_GROUP       
+    3    IDX_QRTZ_T_N_G_STATE         N      TRIGGER_STATE       
+    1    IDX_QRTZ_T_NEXT_FIRE_TIME    N      SCHED_NAME          
+    2    IDX_QRTZ_T_NEXT_FIRE_TIME    N      NEXT_FIRE_TIME      
+    1    IDX_QRTZ_T_NFT_ST            N      SCHED_NAME          
+    2    IDX_QRTZ_T_NFT_ST            N      TRIGGER_STATE       
+    3    IDX_QRTZ_T_NFT_ST            N      NEXT_FIRE_TIME      
+    1    IDX_QRTZ_T_NFT_MISFIRE       N      SCHED_NAME          
+    2    IDX_QRTZ_T_NFT_MISFIRE       N      MISFIRE_INSTR       
+    3    IDX_QRTZ_T_NFT_MISFIRE       N      NEXT_FIRE_TIME      
+    1    IDX_QRTZ_T_NFT_ST_MISFIRE    N      SCHED_NAME          
+    2    IDX_QRTZ_T_NFT_ST_MISFIRE    N      MISFIRE_INSTR       
+    3    IDX_QRTZ_T_NFT_ST_MISFIRE    N      NEXT_FIRE_TIME      
+    4    IDX_QRTZ_T_NFT_ST_MISFIRE    N      TRIGGER_STATE       
+    1    IDX_QRTZ_T_NFT_ST_MISFIRE_GRP N      SCHED_NAME          
+    2    IDX_QRTZ_T_NFT_ST_MISFIRE_GRP N      MISFIRE_INSTR       
+    3    IDX_QRTZ_T_NFT_ST_MISFIRE_GRP N      NEXT_FIRE_TIME      
+    4    IDX_QRTZ_T_NFT_ST_MISFIRE_GRP N      TRIGGER_GROUP       
+    5    IDX_QRTZ_T_NFT_ST_MISFIRE_GRP N      TRIGGER_STATE       
+
+------------------------------------------------------------
   TABLE: scheduled_execution_logs
 ------------------------------------------------------------
   [DDL]
     CREATE TABLE `scheduled_execution_logs` (
       `id` bigint NOT NULL AUTO_INCREMENT,
-      `task_name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
-      `task_instance` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
-      `task_data` mediumtext COLLATE utf8mb4_unicode_ci,
-      `picked_by` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-      `time_started` datetime(6) NOT NULL,
-      `time_finished` datetime(6) NOT NULL,
-      `succeeded` tinyint(1) NOT NULL,
+      `task_id` bigint NOT NULL,
+      `job_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL,
+      `job_group` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT 'DEFAULT',
+      `invoke_target` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+      `cron_expression` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+      `trigger_type` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT 'SCHEDULED',
+      `start_time` datetime NOT NULL,
+      `end_time` datetime DEFAULT NULL,
       `duration_ms` bigint DEFAULT NULL,
-      `exception_class` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-      `exception_message` varchar(1024) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-      `exception_stacktrace` mediumtext COLLATE utf8mb4_unicode_ci,
-      PRIMARY KEY (`id`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=221561023697624065 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `status` tinyint DEFAULT NULL,
+      `error_message` text COLLATE utf8mb4_unicode_ci,
+      `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (`id`),
+      KEY `idx_task_id` (`task_id`),
+      KEY `idx_start_time` (`start_time`),
+      KEY `idx_status` (`status`)
+    ) ENGINE=InnoDB AUTO_INCREMENT=31681 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='∂® ±»ŒŒÒ÷¥––»’÷æ'
 
   [COLUMNS]
-    Field                 sssss
-    id                    sssss
-    task_name             sssss
-    task_instance         sssss
-    task_data             sssss
-    picked_by             sssss
-    time_started          sssss
-    time_finished         sssss
-    succeeded             sssss
-    duration_ms           sssss
-    exception_class       sssss
-    exception_message     sssss
-    exception_stacktrace  sssss
+    Field              sssss
+    id                 sssss
+    task_id            sssss
+    job_name           sssss
+    job_group          sssss
+    invoke_target      sssss
+    cron_expression    sssss
+    trigger_type       sssss
+    start_time         sssss
+    end_time           sssss
+    duration_ms        sssss
+    status             sssss
+    error_message      sssss
+    create_time        sssss
 
   [INDEXES]
     Seq  Key_name                     Uniq   Column              
     --------------------------------------------------------------
     1    PRIMARY                      Y      id                  
+    1    idx_task_id                  N      task_id             
+    1    idx_start_time               N      start_time          
+    1    idx_status                   N      status              
 
 ------------------------------------------------------------
   TABLE: scheduled_tasks
 ------------------------------------------------------------
   [DDL]
     CREATE TABLE `scheduled_tasks` (
-      `task_name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
-      `task_instance` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
-      `task_data` blob,
-      `execution_time` datetime(6) NOT NULL,
-      `picked` tinyint(1) NOT NULL,
-      `picked_by` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-      `last_success` datetime(6) DEFAULT NULL,
-      `last_failure` datetime(6) DEFAULT NULL,
-      `consecutive_failures` int DEFAULT NULL,
-      `last_heartbeat` datetime(6) DEFAULT NULL,
-      `version` bigint NOT NULL,
-      `priority` smallint DEFAULT NULL,
-      PRIMARY KEY (`task_name`,`task_instance`),
-      KEY `execution_time_idx` (`execution_time`),
-      KEY `last_heartbeat_idx` (`last_heartbeat`),
-      KEY `priority_execution_time_idx` (`priority` DESC,`execution_time`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `id` bigint NOT NULL AUTO_INCREMENT,
+      `job_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '»ŒŒÒ√˚≥∆',
+      `job_group` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT 'DEFAULT' COMMENT '»ŒŒÒ∑÷◊È',
+      `invoke_target` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'µ˜”√ƒø±Í',
+      `cron_expression` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Cron ±Ì¥Ô Ω',
+      `misfire_policy` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT '¡¢º¥÷¥––“ª¥Œ',
+      `concurrent` tinyint DEFAULT '0',
+      `status` tinyint DEFAULT '1',
+      `remark` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+      `last_run_time` datetime DEFAULT NULL,
+      `next_run_time` datetime DEFAULT NULL,
+      `create_by` bigint DEFAULT NULL,
+      `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
+      `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `uk_job_name_group` (`job_name`,`job_group`),
+      KEY `idx_status` (`status`)
+    ) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='∂® ±»ŒŒÒ◊¢≤·±Ì'
 
   [COLUMNS]
-    Field                 sssss
-    task_name             sssss
-    task_instance         sssss
-    task_data             sssss
-    execution_time        sssss
-    picked                sssss
-    picked_by             sssss
-    last_success          sssss
-    last_failure          sssss
-    consecutive_failures  sssss
-    last_heartbeat        sssss
-    version               sssss
-    priority              sssss
+    Field                                          sssss
+    id                                             sssss
+    job_name                                       sssss
+    job_group                                      sssss
+    invoke_target                                  sssss
+    cron_expression                                sssss
+    misfire_policy                                 sssss
+    concurrent                                     sssss
+    status                                         sssss
+    remark                                         sssss
+    last_run_time                                  sssss
+    next_run_time                                  sssss
+    create_by                                      sssss
+    create_time                                    sssss
+    update_time                                    sssss
 
   [INDEXES]
     Seq  Key_name                     Uniq   Column              
     --------------------------------------------------------------
-    1    PRIMARY                      Y      task_name           
-    2    PRIMARY                      Y      task_instance       
-    1    execution_time_idx           N      execution_time      
-    1    last_heartbeat_idx           N      last_heartbeat      
-    1    priority_execution_time_idx  N      priority            
-    2    priority_execution_time_idx  N      execution_time      
+    1    PRIMARY                      Y      id                  
+    1    uk_job_name_group            Y      job_name            
+    2    uk_job_name_group            Y      job_group           
+    1    idx_status                   N      status              
 
 ------------------------------------------------------------
   TABLE: sys_dept
@@ -407,20 +850,21 @@
   [DDL]
     CREATE TABLE `sys_dept` (
       `id` bigint NOT NULL AUTO_INCREMENT,
-      `parent_id` bigint DEFAULT '0' COMMENT 'Áà∂ÈÉ®Èó®IDÔºå0‰∏∫È°∂Á∫ß',
-      `dept_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'ÈÉ®Èó®ÂêçÁß∞',
-      `dept_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'ÈÉ®Èó®ÁºñÁ†Å',
-      `leader` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Ë¥üË¥£‰∫∫',
-      `phone` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ËÅîÁ≥ªÁîµËØù',
-      `email` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ÈÇÆÁÆ±',
-      `sort` int DEFAULT '0' COMMENT 'ÊéíÂ∫è',
-      `status` tinyint DEFAULT '1' COMMENT '0-Á¶ÅÁî® 1-ÂêØÁî®',
+      `parent_id` bigint DEFAULT '0' COMMENT '∏∏≤ø√≈ID£¨0Œ™∂•º∂',
+      `dept_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '≤ø√≈√˚≥∆',
+      `dept_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '≤ø√≈±‡¬Î',
+      `leader` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '∏∫‘»À',
+      `phone` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '¡™œµµÁª∞',
+      `email` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '” œ‰',
+      `sort` int DEFAULT '0' COMMENT '≈≈–Ú',
+      `status` tinyint DEFAULT '1' COMMENT '0-Ω˚”√ 1-∆Ù”√',
+      `data_scope` tinyint NOT NULL DEFAULT '1' COMMENT ' ˝æ›»®œﬁ:1-»´≤ø 2-±æ≤ø√≈ 3-Ωˆ±æ»À',
       `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
       `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       PRIMARY KEY (`id`),
       UNIQUE KEY `uk_dept_code` (`dept_code`),
       KEY `idx_parent_id` (`parent_id`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='ÈÉ®Èó®Ë°®'
+    ) ENGINE=InnoDB AUTO_INCREMENT=70 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='≤ø√≈±Ì'
 
   [COLUMNS]
     Field                                          sssss
@@ -433,6 +877,7 @@
     email                                          sssss
     sort                                           sssss
     status                                         sssss
+    data_scope                                     sssss
     create_time                                    sssss
     update_time                                    sssss
 
@@ -444,21 +889,162 @@
     1    idx_parent_id                N      parent_id           
 
 ------------------------------------------------------------
+  TABLE: sys_dept_role
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `sys_dept_role` (
+      `id` bigint NOT NULL AUTO_INCREMENT,
+      `dept_id` bigint NOT NULL,
+      `role_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `uk_dept_role` (`dept_id`,`role_code`),
+      KEY `idx_role_code` (`role_code`)
+    ) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='≤ø√≈Ω«…´÷–º‰±Ì'
+
+  [COLUMNS]
+    Field           sssss
+    id              sssss
+    dept_id         sssss
+    role_code       sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    uk_dept_role                 Y      dept_id             
+    2    uk_dept_role                 Y      role_code           
+    1    idx_role_code                N      role_code           
+
+------------------------------------------------------------
+  TABLE: sys_dict_data
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `sys_dict_data` (
+      `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '÷˜º¸',
+      `dict_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'À˘ Ù◊÷µ‰¿‡–Õ±‡¬Î£®πÿ¡™ sys_dict_type.dict_code£©',
+      `item_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '◊÷µ‰œÓ±‡¬Î£®¿‡–Õƒ⁄Œ®“ª£©£¨»Á pending / paid',
+      `item_value` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '◊÷µ‰œÓ÷µ£®“µŒÒ µº  π”√÷µ£©£¨»Á 0 / 1 / PENDING',
+      `label` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'ƒ¨»œ÷–Œƒ±Í«©£®»ﬂ”‡¥Ê¥¢£¨µ•”Ô—‘≥°æ∞÷±Ω”»°£©',
+      `icon` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '«∞∂Àœ‘ æÕº±Í£®‘§¡Ù£©',
+      `color` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '«∞∂À±Í«©—’…´£¨»Á #FF5722',
+      `remark` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '±∏◊¢',
+      `sort` int NOT NULL DEFAULT '0' COMMENT '≈≈–Ú£®Õ¨ dict_code ƒ⁄≈≈–Ú£©',
+      `status` tinyint NOT NULL DEFAULT '1' COMMENT '0-Ω˚”√ 1-∆Ù”√',
+      `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `uk_dict_item_code` (`dict_code`,`item_code`),
+      KEY `idx_dict_code` (`dict_code`),
+      KEY `idx_status` (`status`)
+    ) ENGINE=InnoDB AUTO_INCREMENT=17 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='◊÷µ‰ ˝æ›±Ì'
+
+  [COLUMNS]
+    Field                                          sssss
+    id                                             sssss
+    dict_code                                      sssss
+    item_code                                      sssss
+    item_value                                     sssss
+    label                                          sssss
+    icon                                           sssss
+    color                                          sssss
+    remark                                         sssss
+    sort                                           sssss
+    status                                         sssss
+    create_time                                    sssss
+    update_time                                    sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    uk_dict_item_code            Y      dict_code           
+    2    uk_dict_item_code            Y      item_code           
+    1    idx_dict_code                N      dict_code           
+    1    idx_status                   N      status              
+
+------------------------------------------------------------
+  TABLE: sys_dict_data_lang
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `sys_dict_data_lang` (
+      `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '÷˜º¸',
+      `data_id` bigint unsigned NOT NULL COMMENT '◊÷µ‰ ˝æ› ID£®πÿ¡™ sys_dict_data.id£©',
+      `lang_code` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '”Ô—‘¬Î£¨»Á zh-CN / en-US / ja-JP',
+      `label` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '∏√”Ô—‘œ¬µƒœ‘ æ±Í«©',
+      `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `uk_data_lang` (`data_id`,`lang_code`),
+      KEY `idx_lang_code` (`lang_code`)
+    ) ENGINE=InnoDB AUTO_INCREMENT=40 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='◊÷µ‰ ˝æ›∂‡”Ô—‘∑≠“Î±Ì'
+
+  [COLUMNS]
+    Field                                          sssss
+    id                                             sssss
+    data_id                                        sssss
+    lang_code                                      sssss
+    label                                          sssss
+    create_time                                    sssss
+    update_time                                    sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    uk_data_lang                 Y      data_id             
+    2    uk_data_lang                 Y      lang_code           
+    1    idx_lang_code                N      lang_code           
+
+------------------------------------------------------------
+  TABLE: sys_dict_type
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `sys_dict_type` (
+      `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '÷˜º¸',
+      `dict_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '◊÷µ‰¿‡–Õ±‡¬Î£®Œ®“ª£©£¨»Á order_status / gender',
+      `dict_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '◊÷µ‰¿‡–Õ√˚≥∆£®ƒ¨»œ÷–Œƒ£©£¨»Á ∂©µ•◊¥Ã¨ / –‘±',
+      `remark` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '±∏◊¢Àµ√˜',
+      `sort` int NOT NULL DEFAULT '0' COMMENT '≈≈–Ú',
+      `status` tinyint NOT NULL DEFAULT '1' COMMENT '0-Ω˚”√ 1-∆Ù”√',
+      `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `uk_dict_code` (`dict_code`)
+    ) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='◊÷µ‰¿‡–Õ±Ì'
+
+  [COLUMNS]
+    Field                                          sssss
+    id                                             sssss
+    dict_code                                      sssss
+    dict_name                                      sssss
+    remark                                         sssss
+    sort                                           sssss
+    status                                         sssss
+    create_time                                    sssss
+    update_time                                    sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    uk_dict_code                 Y      dict_code           
+
+------------------------------------------------------------
   TABLE: sys_login_log
 ------------------------------------------------------------
   [DDL]
     CREATE TABLE `sys_login_log` (
       `id` bigint NOT NULL AUTO_INCREMENT,
-      `user_id` bigint DEFAULT NULL COMMENT 'Áî®Êà∑ID',
-      `username` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ÁôªÂΩïË¥¶Âè∑',
-      `login_status` tinyint NOT NULL COMMENT '1-ÊàêÂäü 0-Â§±Ë¥•',
-      `fail_reason` varchar(256) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Â§±Ë¥•ÂéüÂõ†',
-      `login_ip` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ÁôªÂΩïIP',
-      `login_location` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'IPÂΩíÂ±ûÂú∞ÔºàÈ¢ÑÁïôÔºâ',
-      `user_agent` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ÊµèËßàÂô®UA',
+      `user_id` bigint DEFAULT NULL COMMENT '”√ªßID',
+      `username` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'µ«¬º’À∫≈',
+      `login_status` tinyint NOT NULL COMMENT '1-≥…π¶ 0- ß∞‹ 2-ÕÀ≥ˆµ«¬º 3-«ø÷∆ÕÀ≥ˆ 4-∆‰À˚“Ï≥£',
+      `fail_reason` varchar(256) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT ' ß∞‹‘≠“Ú',
+      `login_ip` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'µ«¬ºIP',
+      `login_location` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'IPπÈ Ùµÿ£®‘§¡Ù£©',
+      `user_agent` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '‰Ø¿¿∆˜UA',
       `login_time` datetime DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY (`id`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=93 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='ÁôªÂΩïÂÆ°ËÆ°Êó•Âøó'
+    ) ENGINE=InnoDB AUTO_INCREMENT=388 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='µ«¬º…Ûº∆»’÷æ'
 
   [COLUMNS]
     Field              sssss
@@ -483,22 +1069,22 @@
   [DDL]
     CREATE TABLE `sys_menu` (
       `id` bigint NOT NULL AUTO_INCREMENT,
-      `parent_id` bigint DEFAULT '0' COMMENT 'Áà∂ËèúÂçïIDÔºå0‰∏∫È°∂Á∫ß',
-      `menu_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'ËèúÂçïÊòæÁ§∫Âêç',
-      `menu_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'ËèúÂçïÁºñÁ†Å',
-      `path` varchar(256) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ÂâçÁ´ØË∑ØÁî±Ë∑ØÂæÑ',
-      `component` varchar(256) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ÂâçÁ´ØÁªÑ‰ª∂Ë∑ØÂæÑ',
-      `icon` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ËèúÂçïÂõæÊ†á',
-      `menu_type` tinyint DEFAULT '1' COMMENT '1-ÁõÆÂΩï 2-ËèúÂçï 3-ÊåâÈíÆ',
-      `sort` int DEFAULT '0' COMMENT 'ÊéíÂ∫è',
-      `visible` tinyint DEFAULT '1' COMMENT '0-ÈöêËóè 1-ÊòæÁ§∫',
-      `status` tinyint DEFAULT '1' COMMENT '0-Á¶ÅÁî® 1-ÂêØÁî®',
-      `perms` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ÊåâÈíÆÂÖ≥ËÅîÁöÑÊùÉÈôêÁºñÁ†ÅÔºàresource_type=3Êó∂‰ΩøÁî®Ôºâ',
+      `parent_id` bigint DEFAULT '0' COMMENT '∏∏≤Àµ•ID£¨0Œ™∂•º∂',
+      `menu_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '≤Àµ•œ‘ æ√˚',
+      `menu_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '≤Àµ•±‡¬Î',
+      `path` varchar(256) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '«∞∂À¬∑”…¬∑æ∂',
+      `component` varchar(256) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '«∞∂À◊Èº˛¬∑æ∂',
+      `icon` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '≤Àµ•Õº±Í',
+      `menu_type` tinyint DEFAULT '1' COMMENT '1-ƒø¬º 2-≤Àµ• 3-∞¥≈•',
+      `sort` int DEFAULT '0' COMMENT '≈≈–Ú',
+      `visible` tinyint DEFAULT '1' COMMENT '0-“˛≤ÿ 1-œ‘ æ',
+      `status` tinyint DEFAULT '1' COMMENT '0-Ω˚”√ 1-∆Ù”√',
+      `perms` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '∞¥≈•πÿ¡™µƒ»®œﬁ±‡¬Î£®resource_type=3 ± π”√£©',
       `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
       `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       PRIMARY KEY (`id`),
       UNIQUE KEY `menu_code` (`menu_code`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=56 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Á≥ªÁªüËèúÂçïË°®'
+    ) ENGINE=InnoDB AUTO_INCREMENT=475 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='œµÕ≥≤Àµ•±Ì'
 
   [COLUMNS]
     Field                                          sssss
@@ -529,17 +1115,17 @@
   [DDL]
     CREATE TABLE `sys_permission` (
       `id` bigint NOT NULL AUTO_INCREMENT,
-      `perm_code` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'ÊùÉÈôêÁºñÁ†ÅÔºå‰∏é Controller @SaCheckPermission ‰∏•Ê†ºÂØπÈΩê',
-      `perm_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'ÊùÉÈôêÊòæÁ§∫Âêç',
-      `resource_type` tinyint DEFAULT '1' COMMENT '1-APIÊùÉÈôê 2-ËèúÂçïÊùÉÈôê 3-ÊåâÈíÆÊùÉÈôê',
-      `module` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ÊâÄÂ±ûÊ®°Âùó: auth/flow/vault/quartz/...',
-      `parent_id` bigint DEFAULT '0' COMMENT 'Áà∂ÊùÉÈôêIDÔºàÊ†ëÂΩ¢ÔºåÈ¢ÑÁïôÔºâ',
+      `perm_code` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '»®œﬁ±‡¬Î£¨”Î Controller @SaCheckPermission —œ∏Ò∂‘∆Î',
+      `perm_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '»®œﬁœ‘ æ√˚',
+      `resource_type` tinyint DEFAULT '1' COMMENT '1-API»®œﬁ 2-≤Àµ•»®œﬁ 3-∞¥≈•»®œﬁ',
+      `module` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'À˘ Ùƒ£øÈ: auth/flow/vault/quartz/...',
+      `parent_id` bigint DEFAULT '0' COMMENT '∏∏»®œﬁID£® ˜–Œ£¨‘§¡Ù£©',
       `sort` int DEFAULT '0',
-      `status` tinyint DEFAULT '1' COMMENT '0-Á¶ÅÁî® 1-ÂêØÁî®',
+      `status` tinyint DEFAULT '1' COMMENT '0-Ω˚”√ 1-∆Ù”√',
       `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY (`id`),
       UNIQUE KEY `perm_code` (`perm_code`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=5860 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Á≥ªÁªüÊùÉÈôêË°®'
+    ) ENGINE=InnoDB AUTO_INCREMENT=5937 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='œµÕ≥»®œﬁ±Ì'
 
   [COLUMNS]
     Field              sssss
@@ -565,17 +1151,17 @@
   [DDL]
     CREATE TABLE `sys_role` (
       `id` bigint NOT NULL AUTO_INCREMENT,
-      `role_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'ËßíËâ≤ÁºñÁ†Å',
-      `role_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'ËßíËâ≤ÊòæÁ§∫Âêç',
+      `role_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Ω«…´±‡¬Î',
+      `role_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Ω«…´œ‘ æ√˚',
       `description` varchar(256) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
       `sort` int DEFAULT '0',
-      `data_scope` tinyint DEFAULT '1' COMMENT '1-ÂÖ®ÈÉ® 2-Êú¨ÈÉ®Èó® 3-Êú¨‰∫∫ÔºàÈ¢ÑÁïôÔºâ',
-      `status` tinyint DEFAULT '1' COMMENT '0-Á¶ÅÁî® 1-ÂêØÁî®',
+      `data_scope` tinyint DEFAULT '1' COMMENT '1-»´≤ø 2-±æ≤ø√≈ 3-±æ»À£®‘§¡Ù£©',
+      `status` tinyint DEFAULT '1' COMMENT '0-Ω˚”√ 1-∆Ù”√',
       `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
       `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       PRIMARY KEY (`id`),
       UNIQUE KEY `role_code` (`role_code`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=225 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Á≥ªÁªüËßíËâ≤Ë°®'
+    ) ENGINE=InnoDB AUTO_INCREMENT=226 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='œµÕ≥Ω«…´±Ì'
 
   [COLUMNS]
     Field                                          sssss
@@ -605,7 +1191,7 @@
       `menu_id` bigint NOT NULL,
       PRIMARY KEY (`id`),
       UNIQUE KEY `uk_role_menu` (`role_code`,`menu_id`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=93 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='ËßíËâ≤ËèúÂçï‰∏≠Èó¥Ë°®'
+    ) ENGINE=InnoDB AUTO_INCREMENT=1256 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Ω«…´≤Àµ•÷–º‰±Ì'
 
   [COLUMNS]
     Field           sssss
@@ -630,7 +1216,7 @@
       `perm_code` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL,
       PRIMARY KEY (`id`),
       UNIQUE KEY `uk_role_perm` (`role_code`,`perm_code`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=2194 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='ËßíËâ≤ÊùÉÈôê‰∏≠Èó¥Ë°®'
+    ) ENGINE=InnoDB AUTO_INCREMENT=2535 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Ω«…´»®œﬁ÷–º‰±Ì'
 
   [COLUMNS]
     Field           sssss
@@ -650,20 +1236,20 @@
 ------------------------------------------------------------
   [DDL]
     CREATE TABLE `sys_tenant` (
-      `id` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'ÁßüÊà∑IDÔºàÈõ™Ëä±ÊàñUUIDÔºâ',
-      `tenant_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'ÁßüÊà∑ÂêçÁß∞',
-      `tenant_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'ÁßüÊà∑ÁºñÁ†Å',
-      `contact_name` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ËÅîÁ≥ª‰∫∫',
-      `contact_phone` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ËÅîÁ≥ªÁîµËØù',
-      `contact_email` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ËÅîÁ≥ªÈÇÆÁÆ±',
-      `expire_time` datetime DEFAULT NULL COMMENT 'ÁßüÊà∑ËøáÊúüÊó∂Èó¥',
-      `max_user_count` int DEFAULT NULL COMMENT 'ÊúÄÂ§ßÁî®Êà∑Êï∞ÔºàNULL=‰∏çÈôêÔºâ',
-      `status` tinyint DEFAULT '1' COMMENT '0-Á¶ÅÁî® 1-ÂêØÁî®',
+      `id` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '◊‚ªßID£®—©ª®ªÚUUID£©',
+      `tenant_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '◊‚ªß√˚≥∆',
+      `tenant_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '◊‚ªß±‡¬Î',
+      `contact_name` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '¡™œµ»À',
+      `contact_phone` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '¡™œµµÁª∞',
+      `contact_email` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '¡™œµ” œ‰',
+      `expire_time` datetime DEFAULT NULL COMMENT '◊‚ªßπ˝∆⁄ ±º‰',
+      `max_user_count` int DEFAULT NULL COMMENT '◊Ó¥Û”√ªß ˝£®NULL=≤ªœﬁ£©',
+      `status` tinyint DEFAULT '1' COMMENT '0-Ω˚”√ 1-∆Ù”√',
       `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
       `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       PRIMARY KEY (`id`),
       UNIQUE KEY `uk_tenant_code` (`tenant_code`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='ÁßüÊà∑Ë°®'
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='◊‚ªß±Ì'
 
   [COLUMNS]
     Field                                          sssss
@@ -691,29 +1277,31 @@
   [DDL]
     CREATE TABLE `sys_user` (
       `id` bigint NOT NULL AUTO_INCREMENT,
-      `username` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'ÁôªÂΩïË¥¶Âè∑',
-      `password` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'BCrypt Âä†ÂØÜ',
-      `nickname` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ÊòæÁ§∫ÊòµÁß∞',
-      `avatar` varchar(256) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Â§¥ÂÉèURL',
-      `email` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ÈÇÆÁÆ±',
-      `phone` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ÊâãÊú∫Âè∑',
-      `dept_id` bigint DEFAULT NULL COMMENT 'ÈÉ®Èó®IDÔºàÈ¢ÑÁïôÔºâ',
-      `tenant_id` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ÁßüÊà∑IDÔºàÈ¢ÑÁïôÔºâ',
-      `status` tinyint DEFAULT '1' COMMENT '0-Á¶ÅÁî® 1-ÂêØÁî®',
-      `pwd_expire_time` datetime DEFAULT NULL COMMENT 'ÂØÜÁ†ÅËøáÊúüÊó∂Èó¥ÔºàÈ¢ÑÁïôÔºâ',
-      `last_login_time` datetime DEFAULT NULL COMMENT 'ÊúÄÂêéÁôªÂΩïÊó∂Èó¥',
-      `last_login_ip` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ÊúÄÂêéÁôªÂΩïIP',
+      `username` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'µ«¬º’À∫≈',
+      `password` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'BCrypt º”√‹',
+      `salt` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '√‹¬Î—Œ£®hex 16B£©',
+      `nickname` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'œ‘ æÍ«≥∆',
+      `avatar` varchar(256) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Õ∑œÒURL',
+      `email` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '” œ‰',
+      `phone` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT ' ÷ª˙∫≈',
+      `dept_id` bigint DEFAULT NULL COMMENT '≤ø√≈ID£®‘§¡Ù£©',
+      `tenant_id` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '◊‚ªßID£®‘§¡Ù£©',
+      `status` tinyint DEFAULT '1' COMMENT '0-Ω˚”√ 1-∆Ù”√',
+      `pwd_expire_time` datetime DEFAULT NULL COMMENT '√‹¬Îπ˝∆⁄ ±º‰£®‘§¡Ù£©',
+      `last_login_time` datetime DEFAULT NULL COMMENT '◊Ó∫Ûµ«¬º ±º‰',
+      `last_login_ip` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '◊Ó∫Ûµ«¬ºIP',
       `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
       `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       PRIMARY KEY (`id`),
       UNIQUE KEY `username` (`username`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=63 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Á≥ªÁªüÁî®Êà∑Ë°®'
+    ) ENGINE=InnoDB AUTO_INCREMENT=65 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='œµÕ≥”√ªß±Ì'
 
   [COLUMNS]
     Field                                          sssss
     id                                             sssss
     username                                       sssss
     password                                       sssss
+    salt                                           sssss
     nickname                                       sssss
     avatar                                         sssss
     email                                          sssss
@@ -743,7 +1331,7 @@
       `role_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
       PRIMARY KEY (`id`),
       UNIQUE KEY `uk_user_role` (`user_id`,`role_code`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=63 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Áî®Êà∑ËßíËâ≤‰∏≠Èó¥Ë°®'
+    ) ENGINE=InnoDB AUTO_INCREMENT=76 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='”√ªßΩ«…´÷–º‰±Ì'
 
   [COLUMNS]
     Field           sssss
@@ -759,5 +1347,5 @@
     2    uk_user_role                 Y      role_code           
 
 ============================================================
-  DONE. ÂÖ± 18 Âº†Ë°®
+  DONE. π≤ 33 ’≈±Ì
 ============================================================

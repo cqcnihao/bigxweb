@@ -5,6 +5,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.cqcnihao.bigx.common.Result;
+import com.cqcnihao.bigx.common.dto.PageDTO;
 import com.cqcnihao.bigx.encrypt.annotation.SmEncrypt;
 import com.cqcnihao.bigx.web.common.controller.BaseController;
 import com.cqcnihao.bigx.web.common.annotation.OperationLog;
@@ -59,16 +60,15 @@ public class FlowDefinitionController extends BaseController {
     @Operation(summary = "分页查询流程定义", description = "支持分页的流程定义列表查询")
     @SaCheckPermission("flow:definition:list")
     public Result<IPage<FlowDefinition>> page(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int size,
+            PageDTO page,
             @Parameter(description = "流程名称") @RequestParam(required = false) String flowName,
             @Parameter(description = "流程分类") @RequestParam(required = false) String category,
             @Parameter(description = "状态") @RequestParam(required = false) Integer status) {
 
         log.info("分页查询流程定义: current={}, size={}, flowName={}, category={}, status={}",
-                current, size, flowName, category, status);
-        IPage<FlowDefinition> page = flowDefinitionService.page(current, size, flowName, category, status);
-        return Result.success(page);
+                page.safeCurrent(), page.safeSize(), flowName, category, status);
+        IPage<FlowDefinition> result = flowDefinitionService.page((int) page.safeCurrent(), (int) page.safeSize(), flowName, category, status);
+        return Result.success(result);
     }
 
     /**

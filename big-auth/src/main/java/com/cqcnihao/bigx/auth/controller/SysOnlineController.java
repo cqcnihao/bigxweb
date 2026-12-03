@@ -10,6 +10,7 @@ import com.cqcnihao.bigx.auth.entity.SysUser;
 import com.cqcnihao.bigx.auth.mapper.SysUserMapper;
 import com.cqcnihao.bigx.auth.service.UserService;
 import com.cqcnihao.bigx.common.Result;
+import com.cqcnihao.bigx.common.dto.PageDTO;
 import com.cqcnihao.bigx.web.common.annotation.OperationLog;
 import com.cqcnihao.bigx.web.common.controller.BaseController;
 import io.swagger.v3.oas.annotations.Operation;
@@ -47,8 +48,7 @@ public class SysOnlineController extends BaseController {
     @SaCheckPermission("auth:online:list")
     @OperationLog(module = "在线管理", operationType = "query", description = "查询在线用户")
     public Result<IPage<OnlineUserVO>> list(
-            @RequestParam(defaultValue = "1") long current,
-            @RequestParam(defaultValue = "10") long size,
+            PageDTO page,
             @RequestParam(required = false) String keyword) {
 
         // 1. 枚举所有在线 token（底层 Redis SCAN，非阻塞）
@@ -108,12 +108,14 @@ public class SysOnlineController extends BaseController {
 
         // 4. 按 userId 排序 + 内存分页（同一用户多端登录会产生多条会话）
         sessions.sort((a, b) -> Long.compare(a.getUserId(), b.getUserId()));
-        Page<OnlineUserVO> page = new Page<>(current, size, sessions.size());
+        long current = page.safeCurrent();
+        long size = page.safeSize();
+        Page<OnlineUserVO> result = new Page<>(current, size, sessions.size());
         int from = (int) Math.max(0, (current - 1) * size);
         if (from < sessions.size()) {
-            page.setRecords(sessions.subList(from, (int) Math.min(from + size, sessions.size())));
+            result.setRecords(sessions.subList(from, (int) Math.min(from + size, sessions.size())));
         }
-        return Result.success(page);
+        return Result.success(result);
     }
 
     @Operation(summary = "踢人下线", description = "force logout target user session")

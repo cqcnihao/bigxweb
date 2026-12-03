@@ -8,6 +8,7 @@ import com.cqcnihao.bigx.auth.dto.PermDTO;
 import com.cqcnihao.bigx.auth.dto.PermVO;
 import com.cqcnihao.bigx.auth.service.PermService;
 import com.cqcnihao.bigx.common.Result;
+import com.cqcnihao.bigx.common.dto.PageDTO;
 import com.cqcnihao.bigx.encrypt.annotation.SmEncrypt;
 import com.cqcnihao.bigx.web.common.annotation.OperationLog;
 import com.cqcnihao.bigx.web.common.controller.BaseController;
@@ -51,10 +52,8 @@ public class SysPermController extends BaseController {
     @GetMapping("/page")
     @SaCheckPermission("auth:perm:list")
     @OperationLog(module = "权限管理", operationType = "query", description = "分页查询权限")
-    public Result<IPage<PermVO>> page(
-            @RequestParam(value = "current", defaultValue = "1") long current,
-            @RequestParam(value = "size", defaultValue = "10") long size) {
-        return Result.success(permService.page(current, size));
+    public Result<IPage<PermVO>> page(PageDTO page) {
+        return Result.success(permService.page(page.safeCurrent(), page.safeSize()));
     }
 
     @Operation(summary = "新增权限")

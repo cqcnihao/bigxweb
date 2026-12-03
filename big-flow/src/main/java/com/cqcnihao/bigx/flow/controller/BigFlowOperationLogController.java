@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cqcnihao.bigx.common.Result;
+import com.cqcnihao.bigx.common.dto.PageDTO;
 import com.cqcnihao.bigx.encrypt.annotation.SmEncrypt;
 import com.cqcnihao.bigx.web.common.controller.BaseController;
 import com.cqcnihao.bigx.web.common.annotation.OperationLog;
@@ -46,12 +47,11 @@ public class BigFlowOperationLogController extends BaseController {
     @Operation(summary = "分页查询操作日志", description = "按模块、类型、状态分页查询操作日志")
     @SaCheckPermission("flow:log:list")
     public Result<IPage<OperationLogEntity>> page(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int size,
+            PageDTO page,
             @Parameter(description = "模块（模糊）") @RequestParam(required = false) String module,
             @Parameter(description = "操作类型") @RequestParam(required = false) String type,
             @Parameter(description = "状态（SUCCESS/FAIL）") @RequestParam(required = false) String status) {
-        log.info("分页查询操作日志: current={}, size={}, module={}, type={}, status={}", current, size, module, type, status);
+        log.info("分页查询操作日志: current={}, size={}, module={}, type={}, status={}", page.safeCurrent(), page.safeSize(), module, type, status);
         LambdaQueryWrapper<OperationLogEntity> wrapper = new LambdaQueryWrapper<>();
         if (module != null && !module.isBlank()) {
             wrapper.like(OperationLogEntity::getModule, module);
@@ -63,9 +63,9 @@ public class BigFlowOperationLogController extends BaseController {
             wrapper.eq(OperationLogEntity::getResponseStatus, status);
         }
         wrapper.orderByDesc(OperationLogEntity::getCreateTime);
-        IPage<OperationLogEntity> page = operationLogMapper.selectPage(
-                new Page<>(current, Math.min(size, 200)), wrapper);
-        return Result.success(page);
+        IPage<OperationLogEntity> result = operationLogMapper.selectPage(
+                new Page<>(page.safeCurrent(), Math.min(page.safeSize(), 200)), wrapper);
+        return Result.success(result);
     }
 
     @GetMapping("/{id}")

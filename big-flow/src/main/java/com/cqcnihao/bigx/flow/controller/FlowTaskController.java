@@ -5,6 +5,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.cqcnihao.bigx.common.Result;
+import com.cqcnihao.bigx.common.dto.PageDTO;
 import com.cqcnihao.bigx.encrypt.annotation.SmEncrypt;
 import com.cqcnihao.bigx.web.common.controller.BaseController;
 import com.cqcnihao.bigx.core.exception.BusinessException;
@@ -63,18 +64,17 @@ public class FlowTaskController extends BaseController {
     public Result<IPage<FlowTask>> pageTasks(
             @Parameter(description = "任务类型：pending-待办 claimable-可认领 completed-已办")
                 @RequestParam(defaultValue = "pending") String type,
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int size) {
+            PageDTO page) {
         String userId = String.valueOf(StpUtil.getLoginIdAsString());
-        log.info("统一分页查询任务: type={}, current={}, size={}, userId={}", type, current, size, userId);
+        log.info("统一分页查询任务: type={}, current={}, size={}, userId={}", type, page.safeCurrent(), page.safeSize(), userId);
         switch (type) {
             case "claimable":
-                return Result.success(flowTaskService.pageClaimableTasks(current, size, userId));
+                return Result.success(flowTaskService.pageClaimableTasks((int) page.safeCurrent(), (int) page.safeSize(), userId));
             case "completed":
-                return Result.success(flowTaskService.pageCompletedTasks(current, size, userId));
+                return Result.success(flowTaskService.pageCompletedTasks((int) page.safeCurrent(), (int) page.safeSize(), userId));
             case "pending":
             default:
-                return Result.success(flowTaskService.pagePendingTasks(current, size, userId));
+                return Result.success(flowTaskService.pagePendingTasks((int) page.safeCurrent(), (int) page.safeSize(), userId));
         }
     }
 
@@ -99,13 +99,12 @@ public class FlowTaskController extends BaseController {
     @Operation(summary = "分页查询待办任务", description = "支持分页的待办任务列表查询")
     @SaCheckPermission("flow:task:pending")
     public Result<IPage<FlowTask>> pagePendingTasks(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int size,
-            @Parameter(description = "办理人") @RequestParam String assignee) {
-        log.info("分页查询待办任务: current={}, size={}, assignee={}", current, size, assignee);
+            @Parameter(description = "办理人") @RequestParam String assignee,
+            PageDTO page) {
+        log.info("分页查询待办任务: current={}, size={}, assignee={}", page.safeCurrent(), page.safeSize(), assignee);
         assertUserIdMatch(assignee);
-        IPage<FlowTask> page = flowTaskService.pagePendingTasks(current, size, assignee);
-        return Result.success(page);
+        IPage<FlowTask> result = flowTaskService.pagePendingTasks((int) page.safeCurrent(), (int) page.safeSize(), assignee);
+        return Result.success(result);
     }
 
     /**
@@ -129,13 +128,12 @@ public class FlowTaskController extends BaseController {
     @Operation(summary = "分页查询已办任务", description = "支持分页的已办任务列表查询")
     @SaCheckPermission("flow:task:completed")
     public Result<IPage<FlowTask>> pageCompletedTasks(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int size,
-            @Parameter(description = "办理人") @RequestParam String assignee) {
-        log.info("分页查询已办任务: current={}, size={}, assignee={}", current, size, assignee);
+            @Parameter(description = "办理人") @RequestParam String assignee,
+            PageDTO page) {
+        log.info("分页查询已办任务: current={}, size={}, assignee={}", page.safeCurrent(), page.safeSize(), assignee);
         assertUserIdMatch(assignee);
-        IPage<FlowTask> page = flowTaskService.pageCompletedTasks(current, size, assignee);
-        return Result.success(page);
+        IPage<FlowTask> result = flowTaskService.pageCompletedTasks((int) page.safeCurrent(), (int) page.safeSize(), assignee);
+        return Result.success(result);
     }
 
     /**

@@ -6,6 +6,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.cqcnihao.bigx.common.Result;
+import com.cqcnihao.bigx.common.dto.PageDTO;
 import com.cqcnihao.bigx.encrypt.annotation.SmEncrypt;
 import com.cqcnihao.bigx.web.common.controller.BaseController;
 import com.cqcnihao.bigx.web.common.annotation.OperationLog;
@@ -132,21 +133,17 @@ public class FlowMobileController extends BaseController {
     @Operation(summary = "移动端待办列表", description = "分页获取待办任务，包含流程标题等移动端友好信息")
     @SaCheckPermission("flow:task:pending")
     public Result<Map<String, Object>> todoList(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int size,
-            @Parameter(description = "办理人") @RequestParam String assignee) {
-        log.info("移动端待办列表: current={}, size={}, assignee={}", current, size, assignee);
+            @Parameter(description = "办理人") @RequestParam String assignee,
+            PageDTO page) {
+        log.info("移动端待办列表: current={}, size={}, assignee={}", page.safeCurrent(), page.safeSize(), assignee);
         assertUserIdMatch(assignee);
 
-        // 限制分页上限
-        if (size > 200) {
-            size = 200;
-        }
+        // 分页大小已由 PageDTO.safeSize() 统一钳制（≤100），原先手动 size>200 钳制删除
 
-        IPage<FlowTask> page = flowTaskService.pagePendingTasks(current, size, assignee);
+        IPage<FlowTask> taskPage = flowTaskService.pagePendingTasks((int) page.safeCurrent(), (int) page.safeSize(), assignee);
 
         // 批量查询流程实例（避免 N+1）
-        List<FlowTask> records = page.getRecords();
+        List<FlowTask> records = taskPage.getRecords();
         List<Long> instanceIds = records.stream()
                 .map(FlowTask::getFlowInstanceId)
                 .distinct()
@@ -179,10 +176,10 @@ public class FlowMobileController extends BaseController {
 
         Map<String, Object> result = new HashMap<>();
         result.put("records", enrichedTasks);
-        result.put("total", page.getTotal());
-        result.put("pages", page.getPages());
-        result.put("current", page.getCurrent());
-        result.put("size", page.getSize());
+        result.put("total", taskPage.getTotal());
+        result.put("pages", taskPage.getPages());
+        result.put("current", taskPage.getCurrent());
+        result.put("size", taskPage.getSize());
 
         return Result.success(result);
     }

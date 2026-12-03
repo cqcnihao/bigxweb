@@ -4,6 +4,7 @@ import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.cqcnihao.bigx.common.Result;
+import com.cqcnihao.bigx.common.dto.PageDTO;
 import com.cqcnihao.bigx.encrypt.annotation.SmEncrypt;
 import com.cqcnihao.bigx.web.common.controller.BaseController;
 import com.cqcnihao.bigx.web.common.annotation.OperationLog;
@@ -38,13 +39,12 @@ public class FlowApprovalTemplateController extends BaseController {
     @Operation(summary = "分页查询模板", description = "分页查询审批意见模板")
     @SaCheckPermission("flow:template:list")
     public Result<IPage<FlowApprovalTemplate>> page(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") int size,
+            PageDTO page,
             @Parameter(description = "模板名称") @RequestParam(required = false) String templateName,
             @Parameter(description = "分类") @RequestParam(required = false) String category) {
-        log.info("分页查询审批模板: current={}, size={}, templateName={}, category={}", current, size, templateName, category);
-        IPage<FlowApprovalTemplate> page = flowApprovalTemplateService.pageTemplates(current, size, templateName, category);
-        return Result.success(page);
+        log.info("分页查询审批模板: current={}, size={}, templateName={}, category={}", page.safeCurrent(), page.safeSize(), templateName, category);
+        IPage<FlowApprovalTemplate> result = flowApprovalTemplateService.pageTemplates((int) page.safeCurrent(), (int) page.safeSize(), templateName, category);
+        return Result.success(result);
     }
 
     @GetMapping("/list")

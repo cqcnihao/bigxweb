@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.cqcnihao.bigx.auth.dto.LoginLogVO;
 import com.cqcnihao.bigx.auth.service.LoginLogService;
 import com.cqcnihao.bigx.common.Result;
+import com.cqcnihao.bigx.common.dto.PageDTO;
 import com.cqcnihao.bigx.encrypt.annotation.SmEncrypt;
 import com.cqcnihao.bigx.web.common.controller.BaseController;
 import io.swagger.v3.oas.annotations.Operation;
@@ -39,8 +40,7 @@ public class SysLoginLogController extends BaseController {
     @GetMapping("/page")
     @SaCheckPermission("auth:loginlog:list")
     public Result<IPage<LoginLogVO>> page(
-            @RequestParam(value = "current", defaultValue = "1") long current,
-            @RequestParam(value = "size", defaultValue = "10") long size,
+            PageDTO page,
             @RequestParam(required = false) String username,
             @RequestParam(required = false) Integer loginStatus) {
 
@@ -48,6 +48,6 @@ public class SysLoginLogController extends BaseController {
 
             System.err.println(messageSource.getMessage("dict.loginStatus.fail", null, Locale.getDefault()));
 
-        return Result.success(loginLogService.page(current, size, username, loginStatus));
+        return Result.success(loginLogService.page(page.safeCurrent(), page.safeSize(), username, loginStatus));
     }
 }

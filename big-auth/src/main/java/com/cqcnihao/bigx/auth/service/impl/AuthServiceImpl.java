@@ -125,7 +125,8 @@ public class AuthServiceImpl implements AuthService {
 
         SysUser user = userMapper.selectByUsernameWithRoles(username);
         // 用户不存在与密码错误统一报错并计数，避免暴露账号是否存在
-        if (user == null || !verifyPassword(dto.getPassword(), user.getPassword())) {
+        // 盐校验：salt 非空 → BCrypt(salt+明文)；存量无盐数据按原 BCrypt 校验
+        if (user == null || !verifyPassword(dto.getPassword(), user.getPassword(), user.getSalt())) {
             recordLoginFail(username, ip);
             throw new BusinessException("401", "用户名或密码错误");
         }
@@ -429,8 +430,9 @@ public class AuthServiceImpl implements AuthService {
         redisTemplate.delete(LOGIN_LOCK_PREFIX + username);
     }
 
-    /** 支持 {bcrypt} 前缀与裸 $2a/$2b/$2y bcrypt 散列（存量库为裸格式）；明文或不识别格式一律判定失败 */
-    private boolean verifyPassword(String raw, String stored) {
+    /** 支持 {bcrypt} 前缀与裸 $2a/$2b/$2y bcrypt 散列（存量库为裸格式）；明文或不识别格式一律判定失败。
+     *  salt 为用户表盐列：非空时校验 BCrypt(salt+明文)，NULL 时兼容存量无盐哈希 */
+    private boolean verifyPassword(String raw, String stored, String salt) {
         // raw 为 null 时 BCrypt.checkpw 会抛 NPE，统一按密码错误处理
         if (raw == null || stored == null) {
             return false;
@@ -439,8 +441,9 @@ public class AuthServiceImpl implements AuthService {
         if (!hash.startsWith("$2a$") && !hash.startsWith("$2b$") && !hash.startsWith("$2y$")) {
             return false;
         }
+        String candidate = (salt == null || salt.isBlank()) ? raw : salt + raw;
         try {
-            return BCrypt.checkpw(raw, hash);
+            return BCrypt.checkpw(candidate, hash);
         } catch (IllegalArgumentException e) {
             return false;
         }

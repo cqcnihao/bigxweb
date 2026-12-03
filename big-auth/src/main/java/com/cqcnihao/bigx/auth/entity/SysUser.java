@@ -28,6 +28,9 @@ public class SysUser implements Serializable {
     @TableField(select = false)
     private String password;
 
+    /** 密码盐（hex 16B）。NULL = 存量无盐数据，登录按原 BCrypt 校验；密码变更时生成 */
+    private String salt;
+
     private String nickname;
 
     private String avatar;

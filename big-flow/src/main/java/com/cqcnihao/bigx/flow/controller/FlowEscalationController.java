@@ -4,13 +4,13 @@ import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.cqcnihao.bigx.common.Result;
+import com.cqcnihao.bigx.common.dto.PageDTO;
 import com.cqcnihao.bigx.encrypt.annotation.SmEncrypt;
 import com.cqcnihao.bigx.web.common.controller.BaseController;
 import com.cqcnihao.bigx.flow.entity.FlowEscalation;
 import com.cqcnihao.bigx.flow.entity.FlowEscalationLog;
 import com.cqcnihao.bigx.flow.mapper.FlowEscalationLogMapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cqcnihao.bigx.flow.service.FlowEscalationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -43,12 +43,11 @@ public class FlowEscalationController extends BaseController {
     @Operation(summary = "分页查询升级规则")
     @SaCheckPermission("flow:escalation:list")
     public Result<IPage<FlowEscalation>> page(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
-            @Parameter(description = "每页数量") @RequestParam(defaultValue = "10") int size,
+            PageDTO page,
             @Parameter(description = "关键词") @RequestParam(required = false) String keyword,
             @Parameter(description = "状态") @RequestParam(required = false) Integer status) {
-        IPage<FlowEscalation> page = escalationService.page(current, size, keyword, status);
-        return Result.success(page);
+        IPage<FlowEscalation> result = escalationService.page((int) page.safeCurrent(), (int) page.safeSize(), keyword, status);
+        return Result.success(result);
     }
 
     /**
@@ -134,11 +133,9 @@ public class FlowEscalationController extends BaseController {
     @Operation(summary = "查询升级日志", description = "分页查询自动升级触发日志")
     @SaCheckPermission("flow:escalation:list")
     public Result<IPage<FlowEscalationLog>> pageLogs(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") int current,
-            @Parameter(description = "每页数量") @RequestParam(defaultValue = "10") int size,
+            PageDTO page,
             @Parameter(description = "升级规则ID") @RequestParam(required = false) Long escalationId,
             @Parameter(description = "状态(success/failed)") @RequestParam(required = false) String status) {
-        Page<FlowEscalationLog> page = new Page<>(current, size);
         LambdaQueryWrapper<FlowEscalationLog> wrapper = new LambdaQueryWrapper<>();
         if (escalationId != null) {
             wrapper.eq(FlowEscalationLog::getEscalationId, escalationId);
@@ -147,7 +144,7 @@ public class FlowEscalationController extends BaseController {
             wrapper.eq(FlowEscalationLog::getStatus, status);
         }
         wrapper.orderByDesc(FlowEscalationLog::getTriggerTime);
-        IPage<FlowEscalationLog> result = escalationLogMapper.selectPage(page, wrapper);
+        IPage<FlowEscalationLog> result = escalationLogMapper.selectPage(page.toPage(), wrapper);
         return Result.success(result);
     }
 }

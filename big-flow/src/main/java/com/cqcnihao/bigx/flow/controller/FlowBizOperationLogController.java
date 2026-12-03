@@ -4,6 +4,7 @@ import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.cqcnihao.bigx.common.Result;
+import com.cqcnihao.bigx.common.dto.PageDTO;
 import com.cqcnihao.bigx.encrypt.annotation.SmEncrypt;
 import com.cqcnihao.bigx.web.common.controller.BaseController;
 import com.cqcnihao.bigx.flow.entity.FlowOperationLog;
@@ -30,13 +31,12 @@ public class FlowBizOperationLogController extends BaseController {
     @GetMapping("/page")
     @SaCheckPermission("flow:log:list")
     public Result<IPage<FlowOperationLog>> page(
-            @RequestParam(defaultValue = "1") int current,
-            @RequestParam(defaultValue = "10") int size,
+            PageDTO page,
             @RequestParam(required = false) String module,
             @RequestParam(required = false) String type,
             @RequestParam(required = false) String status) {
-        log.info("分页查询业务操作日志: current={}, size={}, module={}, type={}, status={}", current, size, module, type, status);
-        return Result.success(flowOperationLogService.pageLogs(current, size, module, type, status));
+        log.info("分页查询业务操作日志: current={}, size={}, module={}, type={}, status={}", page.safeCurrent(), page.safeSize(), module, type, status);
+        return Result.success(flowOperationLogService.pageLogs((int) page.safeCurrent(), (int) page.safeSize(), module, type, status));
     }
 
     @GetMapping("/stats")

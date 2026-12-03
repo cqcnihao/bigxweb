@@ -4,6 +4,7 @@ import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.cqcnihao.bigx.common.Result;
+import com.cqcnihao.bigx.common.dto.PageDTO;
 import com.cqcnihao.bigx.encrypt.annotation.SmEncrypt;
 import com.cqcnihao.bigx.quartz.dto.TaskDTO;
 import com.cqcnihao.bigx.quartz.dto.TaskVO;
@@ -41,12 +42,12 @@ public class TaskController extends BaseController {
     @GetMapping("/page")
     @SaCheckPermission("quartz:job:list")
     public Result<IPage<TaskVO>> page(
-            @Parameter(description = "页码") @RequestParam(value = "current", defaultValue = "1") long current,
-            @Parameter(description = "每页大小") @RequestParam(value = "size", defaultValue = "10") long size,
+            PageDTO page,
             @Parameter(description = "任务名称（模糊）") @RequestParam(required = false) String jobName,
             @Parameter(description = "状态 0=暂停 1=运行中") @RequestParam(required = false) Integer status) {
-        log.info("分页查询定时任务: current={}, size={}, jobName={}, status={}", current, size, jobName, status);
-        return Result.success(taskService.page(current, size, jobName, status));
+        log.info("分页查询定时任务: current={}, size={}, jobName={}, status={}",
+                page.safeCurrent(), page.safeSize(), jobName, status);
+        return Result.success(taskService.page(page.safeCurrent(), page.safeSize(), jobName, status));
     }
 
     @Operation(summary = "根据 ID 查询任务")

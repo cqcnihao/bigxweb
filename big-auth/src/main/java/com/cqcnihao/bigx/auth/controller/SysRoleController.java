@@ -7,6 +7,7 @@ import com.cqcnihao.bigx.auth.dto.RoleDTO;
 import com.cqcnihao.bigx.auth.dto.RoleVO;
 import com.cqcnihao.bigx.auth.service.RoleService;
 import com.cqcnihao.bigx.common.Result;
+import com.cqcnihao.bigx.common.dto.PageDTO;
 import com.cqcnihao.bigx.encrypt.annotation.SmEncrypt;
 import com.cqcnihao.bigx.web.common.annotation.OperationLog;
 import com.cqcnihao.bigx.web.common.controller.BaseController;
@@ -43,10 +44,8 @@ public class SysRoleController extends BaseController {
     @GetMapping("/page")
     @SaCheckPermission("auth:role:list")
     @OperationLog(module = "角色管理", operationType = "query", description = "分页查询角色")
-    public Result<IPage<RoleVO>> page(
-            @RequestParam(value = "current", defaultValue = "1") long current,
-            @RequestParam(value = "size", defaultValue = "10") long size) {
-        return Result.success(roleService.page(current, size));
+    public Result<IPage<RoleVO>> page(PageDTO page) {
+        return Result.success(roleService.page(page.safeCurrent(), page.safeSize()));
     }
 
     @Operation(summary = "启用角色列表", description = "用户分配角色弹窗数据源")

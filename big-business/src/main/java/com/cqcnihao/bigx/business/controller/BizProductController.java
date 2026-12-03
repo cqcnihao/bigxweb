@@ -7,6 +7,7 @@ import com.cqcnihao.bigx.business.dto.ProductDTO;
 import com.cqcnihao.bigx.business.entity.BizProduct;
 import com.cqcnihao.bigx.business.service.BizProductService;
 import com.cqcnihao.bigx.common.Result;
+import com.cqcnihao.bigx.common.dto.PageDTO;
 import com.cqcnihao.bigx.common.annotation.DataScope;
 import com.cqcnihao.bigx.common.annotation.DataScopeType;
 import com.cqcnihao.bigx.encrypt.annotation.SmEncrypt;
@@ -38,11 +39,10 @@ public class BizProductController extends BaseController {
     @SaCheckPermission("business:product:view")
     @OperationLog(module = "分页查询商品", operationType = "query", description = "分页查询商品（status: 0=新增待确认，1=已生效，2=修改待确认）)")
     public Result<IPage<BizProduct>> page(
-            @RequestParam(value = "current", defaultValue = "1") long current,
-            @RequestParam(value = "size", defaultValue = "10") long size,
+            PageDTO page,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Integer status) {
-        return Result.success(productService.page(current, size, keyword, status));
+        return Result.success(productService.page(page.safeCurrent(), page.safeSize(), keyword, status));
     }
 
     @Operation(summary = "根据 ID 查询商品")

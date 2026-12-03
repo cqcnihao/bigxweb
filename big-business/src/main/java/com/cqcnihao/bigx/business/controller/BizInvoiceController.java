@@ -7,6 +7,7 @@ import com.cqcnihao.bigx.business.dto.InvoiceDTO;
 import com.cqcnihao.bigx.business.entity.BizInvoice;
 import com.cqcnihao.bigx.business.service.BizInvoiceService;
 import com.cqcnihao.bigx.common.Result;
+import com.cqcnihao.bigx.common.dto.PageDTO;
 import com.cqcnihao.bigx.common.annotation.DataScope;
 import com.cqcnihao.bigx.common.annotation.DataScopeType;
 import com.cqcnihao.bigx.encrypt.annotation.SmEncrypt;
@@ -32,11 +33,10 @@ public class BizInvoiceController extends BaseController {
     @GetMapping("/page")
     @SaCheckPermission("business:invoice:view")
     public Result<IPage<BizInvoice>> page(
-            @RequestParam(value = "current", defaultValue = "1") long current,
-            @RequestParam(value = "size", defaultValue = "10") long size,
+            PageDTO page,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Integer status) {
-        return Result.success(invoiceService.page(current, size, keyword, status));
+        return Result.success(invoiceService.page(page.safeCurrent(), page.safeSize(), keyword, status));
     }
 
     @Operation(summary = "根据 ID 查询发票")

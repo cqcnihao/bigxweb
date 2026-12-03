@@ -7,6 +7,7 @@ import com.cqcnihao.bigx.business.dto.OrderDTO;
 import com.cqcnihao.bigx.business.entity.BizOrder;
 import com.cqcnihao.bigx.business.service.BizOrderService;
 import com.cqcnihao.bigx.common.Result;
+import com.cqcnihao.bigx.common.dto.PageDTO;
 import com.cqcnihao.bigx.common.annotation.DataScope;
 import com.cqcnihao.bigx.common.annotation.DataScopeType;
 import com.cqcnihao.bigx.encrypt.annotation.SmEncrypt;
@@ -32,11 +33,10 @@ public class BizOrderController extends BaseController {
     @GetMapping("/page")
     @SaCheckPermission("business:order:view")
     public Result<IPage<BizOrder>> page(
-            @RequestParam(value = "current", defaultValue = "1") long current,
-            @RequestParam(value = "size", defaultValue = "10") long size,
+            PageDTO page,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Integer status) {
-        return Result.success(orderService.page(current, size, keyword, status));
+        return Result.success(orderService.page(page.safeCurrent(), page.safeSize(), keyword, status));
     }
 
     @Operation(summary = "根据 ID 查询订单")
