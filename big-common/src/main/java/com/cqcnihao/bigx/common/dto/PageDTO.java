@@ -2,6 +2,8 @@ package com.cqcnihao.bigx.common.dto;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cqcnihao.bigx.common.util.PageUtil;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.Data;
 
 /**
@@ -28,13 +30,26 @@ import lombok.Data;
 public class PageDTO {
 
     /** 页码，从 1 开始，默认 1 */
+    /** 当前页码，从 1 开始 */
+    @Min(value =1, message ="页码必须大于等于 1")
     private long current = 1;
 
     /** 每页大小，默认 10 */
+    @Min(value =1, message ="每页大小必须大于等于 1")
+    @Max(value =100, message ="每页大小必须小于等于 100")
     private long size = 10;
 
     /** 通用关键字过滤（模糊匹配用户名/名称等，按各接口语义解释） */
     private String keyword;
+
+    /** 排序字段，默认按创建时间降序 */
+    private String sort;
+
+    /** 排序方向，默认降序 */
+    private String order = "desc";
+
+    /** 是否需要分页，默认需要 */
+    private Boolean needPaging =true;
 
     /** 钳制后的页码：≥1 且 ≤ MAX_PAGE_NUM（防深分页） */
     public long safeCurrent() {
