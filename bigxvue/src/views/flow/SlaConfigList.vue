@@ -1,165 +1,211 @@
-etemplate>
-  eel-card shadow="never">
-    etemplate #header>
-      ediv class="card-header">
-        espan>SLA 时限配置e/span>
-        ediv>
-          eel-button v-if="authStore.hasPermission('flow:sla:create')" type="primary" :icon="Plus" @click="openDialog()">新建规则e/el-button>
-          eel-button v-if="authStore.hasPermission('flow:sla:check')" type="warning" @click="handleCheck">手动巡检e/el-button>
-        e/div>
-      e/div>
-    e/template>
-    eel-table :data="tableData" v-loading="loading" border stripe>
-      eel-table-column prop="slaName" label="规则名称" width="160" />
-      eel-table-column label="关联流程" width="180">
-        etemplate #default="{ row }">{{ defNameOf(row.flowDefinitionId) }}e/template>
-      e/el-table-column>
-      eel-table-column prop="taskKey" label="节点KEY" width="130" />
-      eel-table-column prop="maxHours" label="最大时限" width="90">
-        etemplate #default="{ row }">{{ row.maxHours }}he/template>
-      e/el-table-column>
-      eel-table-column prop="warnBeforeHours" label="提前预警" width="90">
-        etemplate #default="{ row }">{{ row.warnBeforeHours }}he/template>
-      e/el-table-column>
-      eel-table-column prop="notifyChannels" label="通知渠道" width="130" />
-      eel-table-column label="启用" width="80">
-        etemplate #default="{ row }">
-          <el-switch :model-value="row.enabled === 1" :disabled="!authStore.hasPermission('flow:sla:update')" @change="handleToggle(row, $event)" />
-        e/template>
-      e/el-table-column>
-      eel-table-column label="操作" width="140" fixed="right">
-        etemplate #default="{ row }">
-          eel-button v-if="authStore.hasPermission('flow:sla:update')" size="small" link type="primary" @click="openDialog(row)">编辑e/el-button>
-          eel-button v-if="authStore.hasPermission('flow:sla:delete')" size="small" link type="danger" @click="handleDelete(row)">删除e/el-button>
-        e/template>
-      e/el-table-column>
-    e/el-table>
-    eel-empty v-if="!loading && !tableData.length" description="暂无 SLA 规则" />
+<template>
+  <el-card shadow="never">
+    <template #header>
+      <div class="card-header">
+        <span>SLA 时限配置</span>
+        <div>
+          <el-button type="warning" plain v-if="authStore.hasPermission('flow:sla:check')" :loading="checking" @click="onCheck">手动执行 SLA 检查</el-button>
+          <el-button type="primary" v-if="authStore.hasPermission('flow:sla:create')" @click="openCreate">新增配置</el-button>
+        </div>
+      </div>
+    </template>
 
-    eel-dialog v-model="dialogVisible" :title="isEdit ? '编辑 SLA 规则' : '新建 SLA 规则'" width="560px" destroy-on-close>
-      eel-form :model="form" label-width="100px">
-        eel-form-item label="规则名称">eel-input v-model="form.slaName" />e/el-form-item>
-        eel-form-item label="关联流程">
-          eel-select v-model="form.flowDefinitionId" filterable placeholder="选择流程定义" style="width: 100%">
-            eel-option v-for="d in defs" :key="d.id" :label="d.name + ' (' + d.key + ')'" :value="d.id" />
-          e/el-select>
-        e/el-form-item>
-        eel-form-item label="节点KEY">eel-input v-model="form.taskKey" placeholder="留空表示全部节点" />e/el-form-item>
-        eel-form-item label="最大时限">eel-input-number v-model="form.maxHours" :min="1" :max="720" /> 小时e/el-form-item>
-        eel-form-item label="提前预警">eel-input-number v-model="form.warnBeforeHours" :min="0" :max="720" /> 小时e/el-form-item>
-        eel-form-item label="通知渠道">
-          eel-checkbox-group v-model="form.channelList">
-            eel-checkbox label="站内信" value="inbox" />
-            eel-checkbox label="钉钉" value="dingtalk" />
-            eel-checkbox label="短信" value="sms" />
-            eel-checkbox label="微信" value="wechat" />
-          e/el-checkbox-group>
-        e/el-form-item>
-        eel-form-item label="通知用户">eel-input v-model="form.notifyUsers" placeholder="用户ID，多个用逗号分隔（可选）" />e/el-form-item>
-      e/el-form>
-      etemplate #footer>
-        eel-button @click="dialogVisible = false">取消e/el-button>
-        eel-button type="primary" :loading="submitting" @click="handleSubmit">保存e/el-button>
-      e/template>
-    e/el-dialog>
-  e/el-card>
-e/template>
-escript setup>
-import { ref, onMounted } from 'vue'
-import { Plus } from '@element-plus/icons-vue'
+    <div class="query-bar">
+      <el-input v-model="query.flowDefinitionId" placeholder="流程定义 ID" clearable style="width: 180px" @keyup.enter="load" />
+      <el-select v-model="query.enabled" placeholder="启用状态" clearable style="width: 140px">
+        <el-option label="启用" :value="1" />
+        <el-option label="禁用" :value="0" />
+      </el-select>
+      <el-button type="primary" @click="load">查询</el-button>
+    </div>
+
+    <el-table :data="rows" border stripe v-loading="loading">
+      <el-table-column prop="id" label="ID" width="70" align="center" />
+      <el-table-column prop="slaName" label="SLA 名称" min-width="160" show-overflow-tooltip />
+      <el-table-column prop="flowDefinitionId" label="流程定义 ID" width="120" align="center" />
+      <el-table-column prop="taskKey" label="节点 Key" width="130" show-overflow-tooltip>
+        <template #default="{ row }">{{ row.taskKey || '全流程' }}</template>
+      </el-table-column>
+      <el-table-column prop="maxHours" label="最大时长(h)" width="110" align="center" />
+      <el-table-column prop="warnBeforeHours" label="提前预警(h)" width="110" align="center" />
+      <el-table-column prop="notifyChannels" label="通知方式" width="150" show-overflow-tooltip />
+      <el-table-column label="启用" width="90" align="center">
+        <template #default="{ row }">
+          <el-switch :model-value="row.enabled === 1" :disabled="!authStore.hasPermission('flow:sla:update')"
+                     @change="onToggle(row)" />
+        </template>
+      </el-table-column>
+      <el-table-column label="操作" width="140" align="center">
+        <template #default="{ row }">
+          <el-button link type="primary" v-if="authStore.hasPermission('flow:sla:update')" @click="openEdit(row)">编辑</el-button>
+          <el-button link type="danger" v-if="authStore.hasPermission('flow:sla:delete')" @click="onDelete(row)">删除</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <el-pagination class="pager" v-model:current-page="pager.current" v-model:page-size="pager.size"
+                   :total="pager.total" layout="total, sizes, prev, pager, next, jumper"
+                   @change="load" />
+
+    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑 SLA 配置' : '新增 SLA 配置'" width="560px" destroy-on-close>
+      <el-form ref="formRef" :model="form" :rules="rules" label-width="110px">
+        <el-form-item label="SLA 名称" prop="slaName">
+          <el-input v-model="form.slaName" maxlength="64" placeholder="如：请假审批 24h 时限" />
+        </el-form-item>
+        <el-form-item label="流程定义 ID" prop="flowDefinitionId">
+          <el-input-number v-model="form.flowDefinitionId" :min="1" style="width: 100%" placeholder="关联流程定义" />
+        </el-form-item>
+        <el-form-item label="节点 Key">
+          <el-input v-model="form.taskKey" maxlength="64" placeholder="留空表示全流程 SLA" />
+        </el-form-item>
+        <el-form-item label="最大时长(h)" prop="maxHours">
+          <el-input-number v-model="form.maxHours" :min="1" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="提前预警(h)" prop="warnBeforeHours">
+          <el-input-number v-model="form.warnBeforeHours" :min="1" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="通知方式">
+          <el-checkbox-group v-model="form.notifyChannelArr">
+            <el-checkbox value="email">邮件</el-checkbox>
+            <el-checkbox value="sms">短信</el-checkbox>
+            <el-checkbox value="wechat">微信</el-checkbox>
+          </el-checkbox-group>
+        </el-form-item>
+        <el-form-item label="通知接收人">
+          <el-input v-model="form.notifyUsers" placeholder="用户 ID 列表，逗号分隔，如 1001,1002" />
+        </el-form-item>
+        <el-form-item label="启用">
+          <el-switch v-model="form.enabledBool" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="onSave">保存</el-button>
+      </template>
+    </el-dialog>
+  </el-card>
+</template>
+
+<script setup>
+import { reactive, ref, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
-import { getSlaPage, createSla, updateSla, deleteSla, toggleSla, checkSla, getDefPage } from '@/api/flow'
+import { getSlaPage, createSla, updateSla, deleteSla, toggleSla, checkSla } from '@/api/flow'
 
 const authStore = useAuthStore()
 const loading = ref(false)
-const tableData = ref([])
+const saving = ref(false)
+const checking = ref(false)
 const dialogVisible = ref(false)
-const isEdit = ref(false)
-const submitting = ref(false)
-const form = ref({})
-// 流程定义选项（SLA 关联的是 flowDefinitionId，非 KEY）
-const defs = ref([])
+const rows = ref([])
+const query = reactive({ flowDefinitionId: '', enabled: null })
+const pager = reactive({ current: 1, size: 10, total: 0 })
 
-function defNameOf(defId) {
-  const d = defs.value.find(x => x.id === defId)
-  return d ? d.name + ' (' + d.key + ')' : defId ?? '-'
+const form = reactive({
+  id: null, slaName: '', flowDefinitionId: null, taskKey: '',
+  maxHours: 24, warnBeforeHours: 2, notifyChannelArr: ['email'], notifyUsers: '', enabledBool: true
+})
+const rules = {
+  slaName: [{ required: true, message: '请输入 SLA 名称', trigger: 'blur' }],
+  flowDefinitionId: [{ required: true, message: '请输入流程定义 ID', trigger: 'change' }],
+  maxHours: [{ required: true, message: '请输入最大时长', trigger: 'change' }]
 }
 
-async function loadDefs() {
-  try {
-    const res = await getDefPage({ current: 1, size: 200 })
-    defs.value = (res.data?.records || res.data?.list || [])
-  } catch (e) {}
-}
-
-async function loadData() {
+async function load() {
   loading.value = true
   try {
-    const res = await getSlaPage({ current: 1, size: 100 })
-    const data = res.data || {}
-    tableData.value = data.records || data.list || []
-  } catch (e) {} finally { loading.value = false }
+    const params = {
+      current: pager.current, size: pager.size,
+      flowDefinitionId: query.flowDefinitionId || undefined,
+      enabled: query.enabled ?? undefined
+    }
+    const res = await getSlaPage(params)
+    rows.value = res.data?.records || []
+    pager.total = res.data?.total || 0
+  } finally {
+    loading.value = false
+  }
 }
 
-function openDialog(row) {
-  isEdit.value = !!row
-  if (row) {
-    form.value = {
-      id: row.id, slaName: row.slaName, flowDefinitionId: row.flowDefinitionId, taskKey: row.taskKey,
-      maxHours: row.maxHours, warnBeforeHours: row.warnBeforeHours,
-      channelList: (row.notifyChannels || '').split(',').map(s => s.trim()).filter(Boolean),
-      notifyUsers: row.notifyUsers || ''
-    }
-  } else {
-    form.value = { slaName: '', flowDefinitionId: null, taskKey: '', maxHours: 24, warnBeforeHours: 2, channelList: ['inbox'], notifyUsers: '' }
-  }
+function openCreate() {
+  Object.assign(form, {
+    id: null, slaName: '', flowDefinitionId: null, taskKey: '',
+    maxHours: 24, warnBeforeHours: 2, notifyChannelArr: ['email'], notifyUsers: '', enabledBool: true
+  })
   dialogVisible.value = true
 }
 
-async function handleSubmit() {
-  const f = form.value
-  if (!f.slaName || !f.flowDefinitionId || !f.maxHours) { ElMessage.warning('名称/关联流程/时限必填'); return }
-  submitting.value = true
-  try {
-    // 后端 FlowSlaConfig 字段：slaName/flowDefinitionId/taskKey/maxHours/warnBeforeHours/notifyChannels/notifyUsers
-    const payload = {
-      slaName: f.slaName, flowDefinitionId: f.flowDefinitionId, taskKey: f.taskKey || undefined,
-      maxHours: f.maxHours, warnBeforeHours: f.warnBeforeHours,
-      notifyChannels: f.channelList.join(','), notifyUsers: f.notifyUsers || undefined
-    }
-    if (isEdit.value) { await updateSla(f.id, payload); ElMessage.success('保存成功') }
-    else { await createSla(payload); ElMessage.success('创建成功') }
-    dialogVisible.value = false
-    loadData()
-  } catch (e) {} finally { submitting.value = false }
+function openEdit(row) {
+  Object.assign(form, {
+    id: row.id, slaName: row.slaName, flowDefinitionId: row.flowDefinitionId, taskKey: row.taskKey || '',
+    maxHours: row.maxHours, warnBeforeHours: row.warnBeforeHours,
+    notifyChannelArr: row.notifyChannels ? row.notifyChannels.split(',') : [],
+    notifyUsers: row.notifyUsers || '', enabledBool: row.enabled === 1
+  })
+  dialogVisible.value = true
 }
 
-async function handleToggle(row, enabled) {
+async function onSave() {
+  saving.value = true
   try {
-    // 后端 @RequestParam Integer enabled（0/1）
-    await toggleSla(row.id, enabled ? 1 : 0)
-    row.enabled = enabled ? 1 : 0
-    ElMessage.success(enabled ? '已启用' : '已禁用')
-  } catch (e) {}
+    const data = {
+      slaName: form.slaName, flowDefinitionId: form.flowDefinitionId, taskKey: form.taskKey || null,
+      maxHours: form.maxHours, warnBeforeHours: form.warnBeforeHours,
+      notifyChannels: form.notifyChannelArr.join(','), notifyUsers: form.notifyUsers || null,
+      enabled: form.enabledBool ? 1 : 0
+    }
+    if (form.id) {
+      await updateSla(form.id, data)
+    } else {
+      await createSla(data)
+    }
+    ElMessage.success('保存成功')
+    dialogVisible.value = false
+    load()
+  } finally {
+    saving.value = false
+  }
 }
-async function handleDelete(row) {
-  try {
-    await ElMessageBox.confirm('确定删除 SLA 规则「' + row.slaName + '」？', '删除', { type: 'warning' })
-    await deleteSla(row.id)
-    ElMessage.success('已删除')
-    loadData()
-  } catch (e) {}
+
+async function onToggle(row) {
+  await toggleSla(row.id, row.enabled === 1 ? 0 : 1)
+  ElMessage.success(row.enabled === 1 ? '已禁用' : '已启用')
+  load()
 }
-async function handleCheck() {
+
+async function onDelete(row) {
+  await ElMessageBox.confirm(`删除 SLA 配置「${row.slaName}」？`, '提示', { type: 'warning' })
+  await deleteSla(row.id)
+  ElMessage.success('已删除')
+  load()
+}
+
+async function onCheck() {
+  checking.value = true
   try {
     const res = await checkSla()
-    ElMessage.success('巡检完成：超时预警 ' + (res.data?.alertCount ?? res.data ?? 0) + ' 条')
-    loadData()
-  } catch (e) {}
+    ElMessage.success(`SLA 检查完成，触发告警 ${res.data?.alertCount ?? 0} 条`)
+  } finally {
+    checking.value = false
+  }
 }
 
-onMounted(() => { loadData(); loadDefs() })
-e/script>
-estyle scoped>
-.card-header { display: flex; justify-content: space-between; align-items: center; font-weight: bold; }
-e/style>
+onMounted(load)
+</script>
+
+<style scoped>
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.query-bar {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.pager {
+  margin-top: 14px;
+  justify-content: flex-end;
+}
+</style>

@@ -532,3 +532,98 @@ WHERE `module` = 'flow' AND (`perm_code` LIKE '%:list' OR `perm_code` IN ('flow:
 INSERT IGNORE INTO `sys_role_permission` (`role_code`, `perm_code`)
 SELECT 'user', `perm_code` FROM `sys_permission`
 WHERE `perm_code` IN ('flow:definition:list', 'flow:instance:my', 'flow:instance:diagram', 'flow:task:pending', 'flow:task:completed', 'flow:notification:manage');
+
+-- =========================================================================
+-- 12. 日历与节假日（系统自己的工作日历）
+--
+-- 两表模型（region 维度预留多地区日历扩展，默认 CN）：
+--   sys_holiday       节假日定义（来源/管理入口）：法定放假区间 + 调休上班区间
+--   sys_calendar_day  日历日明细（物化视图）：按地区逐日的最终类型，供业务判定
+--                                     （请假扣减、工单 SLA、审批超时等直接查此表）
+--
+-- day_type 判定优先级：4-调休上班 > 3-节假日 > 2-周末 > 1-工作日
+-- 日历未初始化时查询接口自动生成当年基础日历（周一~周五为工作日，周六日为周末）
+-- timezone：该地区参考时区（IANA），供业务侧将本地时刻换算为"日历日期"（仅信息字段）
+-- =========================================================================
+CREATE TABLE IF NOT EXISTS `sys_holiday` (
+    `id`           bigint       NOT NULL AUTO_INCREMENT,
+    `region`       varchar(32)  NOT NULL DEFAULT 'CN' COMMENT '地区编码（CN 全国；预留 CN-HK/US 等扩展）',
+    `timezone`     varchar(64)  NULL DEFAULT 'Asia/Shanghai' COMMENT '地区参考时区（IANA，如 Asia/Shanghai）',
+    `holiday_name` varchar(64)  NOT NULL COMMENT '节假日名称，如 春节',
+    `holiday_type` tinyint      NOT NULL COMMENT '1-法定放假 2-调休上班',
+    `holiday_kind` tinyint      NOT NULL DEFAULT 1 COMMENT '节日类别 1-国家法定 2-部分公民 3-地方/企业（与 holiday_type 正交，仅信息维度）',
+    `start_date`   date         NOT NULL COMMENT '起始日',
+    `end_date`     date         NOT NULL COMMENT '结束日（单日与 start_date 相同）',
+    `year`         int          NOT NULL COMMENT '归属年份（按 start_date 取）',
+    `remark`       varchar(256) DEFAULT NULL COMMENT '备注（如国务院办公厅安排依据）',
+    `create_time`  datetime     DEFAULT CURRENT_TIMESTAMP,
+    `update_time`  datetime     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_region_year` (`region`, `year`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='节假日定义表';
+
+CREATE TABLE IF NOT EXISTS `sys_calendar_day` (
+    `id`           bigint      NOT NULL AUTO_INCREMENT,
+    `region`       varchar(32) NOT NULL DEFAULT 'CN' COMMENT '地区编码（与 sys_holiday.region 对应）',
+    `calendar_date` date       NOT NULL COMMENT '日期',
+    `year`         int         NOT NULL COMMENT '年',
+    `month`        int         NOT NULL COMMENT '月 1-12',
+    `day`          int         NOT NULL COMMENT '日 1-31',
+    `week_day`     tinyint     NOT NULL COMMENT '星期 1-周一 … 7-周日',
+    `day_type`     tinyint     NOT NULL COMMENT '1-工作日 2-周末 3-节假日 4-调休上班',
+    `holiday_id`   bigint      DEFAULT NULL COMMENT '来源 sys_holiday.id（自然日/周末为 NULL）',
+    `create_time`  datetime    DEFAULT CURRENT_TIMESTAMP,
+    `update_time`  datetime    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_region_date` (`region`, `calendar_date`),
+    KEY `idx_year_month` (`region`, `year`, `month`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统日历日明细表';
+
+-- 权限（查询/管理二分）
+INSERT IGNORE INTO `sys_permission` (`perm_code`, `perm_name`, `resource_type`, `module`, `parent_id`, `sort`, `status`) VALUES
+('auth:calendar:list',   '日历查询',   1, 'auth', 0,  60, 1),
+('auth:calendar:manage', '节假日管理', 1, 'auth', 0,  61, 1);
+
+-- 角色绑定（admin 全量绑定在上方第 11 节之前执行，新权限码需在此处单独补绑）
+INSERT IGNORE INTO `sys_role_permission` (`role_code`, `perm_code`)
+SELECT 'admin', `perm_code` FROM `sys_permission` WHERE `perm_code` LIKE 'auth:calendar%';
+
+-- =========================================================================
+-- 增量迁移：日历表 region/timezone（2026-12-03 多地区扩展）
+-- 存量库执行（新库跑上面 CREATE TABLE 已含该列，勿重复执行）：
+ALTER TABLE `sys_holiday`
+    ADD COLUMN `region`   varchar(32) NOT NULL DEFAULT 'CN' COMMENT '地区编码' AFTER `id`,
+    ADD COLUMN `timezone` varchar(64) NULL DEFAULT 'Asia/Shanghai' COMMENT '地区参考时区' AFTER `region`,
+    DROP INDEX `idx_year`,
+    ADD INDEX `idx_region_year` (`region`, `year`);
+ALTER TABLE `sys_calendar_day`
+    ADD COLUMN `region` varchar(32) NOT NULL DEFAULT 'CN' COMMENT '地区编码' AFTER `id`,
+    DROP INDEX `uk_calendar_date`,
+    ADD UNIQUE KEY `uk_region_date` (`region`, `calendar_date`),
+    DROP INDEX `idx_year_month`,
+    ADD INDEX `idx_year_month` (`region`, `year`, `month`);
+
+-- 菜单节点对齐（消孤儿码 + 双轨一致；sys_menu.menu_code 唯一键保证幂等）
+-- 页面节点（menu_type=2，门槛码 = auth:calendar:list）挂在「系统管理」(id=1) 下
+INSERT IGNORE INTO `sys_menu`
+    (`parent_id`, `menu_name`, `menu_code`, `path`, `component`, `icon`, `menu_type`, `sort`, `visible`, `status`, `perms`)
+VALUES
+    (1, '日历与节假日', 'auth-calendar', '/auth/calendar', 'auth/CalendarList', 'Calendar', 2, 71, 1, 1, 'auth:calendar:list');
+
+SET @cal_page_id = (SELECT `id` FROM `sys_menu` WHERE `menu_code` = 'auth-calendar' LIMIT 1);
+
+-- 按钮节点（menu_type=3，操作码 = auth:calendar:manage，新增/修改/删除共用 manage 二分）
+INSERT IGNORE INTO `sys_menu`
+    (`parent_id`, `menu_name`, `menu_code`, `path`, `component`, `icon`, `menu_type`, `sort`, `visible`, `status`, `perms`)
+VALUES
+    (@cal_page_id, '节假日维护', 'auth-calendar-manage', NULL, NULL, NULL, 3, 1, 1, 1, 'auth:calendar:manage');
+
+-- admin 双轨挂载：sys_role_permission 已有 admin → 两码，sys_role_menu 补齐对应菜单
+SET @cal_btn_id = (SELECT `id` FROM `sys_menu` WHERE `menu_code` = 'auth-calendar-manage' LIMIT 1);
+INSERT IGNORE INTO `sys_role_menu` (`role_code`, `menu_id`)
+VALUES ('admin', @cal_page_id), ('admin', @cal_btn_id);
+
+-- 节日类别列（2026-12-03；存量库执行，新库跑上方 CREATE TABLE 已含）
+ALTER TABLE `sys_holiday`
+    ADD COLUMN `holiday_kind` tinyint NOT NULL DEFAULT 1 COMMENT '节日类别 1-国家法定 2-部分公民 3-地方/企业' AFTER `holiday_type`;
+-- =========================================================================

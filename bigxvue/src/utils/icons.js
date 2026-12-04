@@ -41,13 +41,15 @@ import {
   Monitor,
   ArrowDown,
   Fold,
-  Expand
+  Expand,
+  Calendar
 } from '@element-plus/icons-vue'
 
 export const iconMap = {
   Odometer,
   Goods,
   Tickets,
+  Calendar,
   Document,
   User,
   UserFilled,

@@ -93,6 +93,12 @@ const routes = [
         component: () => import('@/views/auth/DictList.vue'),
         meta: { title: '字典管理', icon: 'Collection', group: '系统管理', permission: 'auth:dict:list' }
       },
+      {
+        path: 'auth/calendar',
+        name: 'AuthCalendar',
+        component: () => import('@/views/auth/CalendarList.vue'),
+        meta: { title: '日历与节假日', icon: 'Calendar', group: '系统管理', permission: 'auth:calendar:list' }
+      },
 
       {
         path: 'flow/definition',
