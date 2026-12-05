@@ -18,6 +18,12 @@ public interface CalendarService {
     /** 默认地区编码 */
     String DEFAULT_REGION = "CN";
 
+    /** 支持的年份范围下限（防 LocalDate 异常值与自动初始化灌数据） */
+    int MIN_YEAR = 2000;
+
+    /** 支持的年份范围上限 */
+    int MAX_YEAR = 2100;
+
     /** 初始化某年基础日历（周一~周五工作日，周六日周末）。INSERT IGNORE 幂等，不覆盖已标注日期（默认地区 CN） */
     void initYear(int year);
 

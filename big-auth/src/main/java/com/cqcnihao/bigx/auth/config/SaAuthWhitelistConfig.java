@@ -25,5 +25,10 @@ public class SaAuthWhitelistConfig implements SaInterceptorCustomizer {
         config.getExcludePatterns().add("/crypto/sm2/client-key");
         config.getExcludePatterns().add("/crypto/sm2/client-key/**");
         config.getExcludePatterns().add("/crypto/sm2/public-key");
+        // 日历判定端点：服务间调用（big-flow/big-quartz 定时任务）无用户上下文，匿名可达。
+        // 数据为节假日公开信息且 /workdays 有 400 天上限+索引化，滥用面小；
+        // 生产通过内网隔离（网关只暴露前端流量）约束访问面。
+        config.getExcludePatterns().add("/auth/calendar/check");
+        config.getExcludePatterns().add("/auth/calendar/workdays");
     }
 }

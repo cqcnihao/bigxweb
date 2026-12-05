@@ -340,8 +340,14 @@ public class CalendarServiceImpl implements CalendarService {
         }
     }
 
-    /** 区间跨度上限校验：长区间会触发逐日标注/自动初始化，防止慢查询与表膨胀 */
+    /** 区间跨度上限 + 年份边界校验：长区间/越界年份会触发逐日标注/自动初始化，防止慢查询与表膨胀。
+     *  下沉到 Service 层——create/update/countWorkdays 全部经此（此前仅查询端点有年份校验，
+     *  定义端点 startDate=2999 可绕过边界触发整年灌数据） */
     private void requireRangeLimit(LocalDate start, LocalDate end) {
+        if (start.getYear() < CalendarService.MIN_YEAR || end.getYear() > CalendarService.MAX_YEAR) {
+            throw new BusinessException("400", "日期年份超出支持范围（"
+                    + CalendarService.MIN_YEAR + "-" + CalendarService.MAX_YEAR + "）");
+        }
         if (start.plusDays(MAX_RANGE_DAYS).isBefore(end)) {
             throw new BusinessException("400", "日期区间不能超过 " + MAX_RANGE_DAYS + " 天");
         }

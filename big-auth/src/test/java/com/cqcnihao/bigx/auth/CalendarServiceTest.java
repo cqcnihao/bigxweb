@@ -65,6 +65,10 @@ class CalendarServiceTest {
 
         PooledDataSource ds = new PooledDataSource("com.mysql.cj.jdbc.Driver", jdbcUrl, dbUser, dbPassword);
         MybatisConfiguration cfg = new MybatisConfiguration();
+        // 一级缓存设为 STATEMENT 级：本测试手工持有单一 SqlSession 且 execSql 走独立 JDBC 连接改库，
+        // SESSION 级缓存会让跨连接的改动对后续查询不可见（缓存返回旧值）——与 Spring 每请求新
+        // SqlSession 的生产行为不一致。STATEMENT 级每条语句后即清缓存，对齐真实语义。
+        cfg.setLocalCacheScope(org.apache.ibatis.session.LocalCacheScope.STATEMENT);
         cfg.setEnvironment(new Environment("calendar-test", new JdbcTransactionFactory(), ds));
         // MyBatis-Plus lambda 缓存必须先初始化实体 TableInfo
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(cfg, "");
@@ -309,6 +313,80 @@ class CalendarServiceTest {
         service.listHolidays(YEAR).stream()
                 .filter(h -> "防重A".equals(h.getHolidayName()))
                 .forEach(h -> service.deleteHoliday(h.getId()));
+    }
+
+    @Test
+    @Order(11)
+    @DisplayName("一致性巡检：外部改库漂移被检出（类型不符 + 悬挂引用），按相对基线断言")
+    void consistencyDetectsManualDrift() throws Exception {
+        LocalDate d = LocalDate.of(YEAR, 7, 10);
+        SysHoliday h = service.createHoliday(dto("巡检漂移", SysHoliday.TYPE_HOLIDAY, d, d));
+
+        // 基线：共享开发库可能存在历史漂移，按相对数量断言（本用例只对自建漂移负责）
+        int baseDangling = service.consistency().getDanglingRefs().size();
+
+        // 制造类型漂移（模拟外部改库）：节假日行被改成工作日
+        execSql("UPDATE sys_calendar_day SET day_type=1 WHERE region='CN' AND calendar_date='" + d + "'");
+        var report = service.consistency();
+        assertEquals(1, report.getTypeMismatches().size(), "类型漂移应被检出");
+        assertEquals(SysCalendarDay.TYPE_HOLIDAY, report.getTypeMismatches().get(0).getExpectedType(),
+                "放假定义的期望类型应为 3");
+        assertEquals("巡检漂移", report.getTypeMismatches().get(0).getHolidayName(),
+                "JOIN 应带出定义名称");
+
+        // 制造悬挂引用（模拟外部删定义不删标注）
+        execSql("DELETE FROM sys_holiday WHERE id=" + h.getId());
+        report = service.consistency();
+        assertEquals(0, report.getTypeMismatches().size(), "定义删除后类型不符应随之消除");
+        assertEquals(baseDangling + 1, report.getDanglingRefs().size(), "悬挂引用应在基线上 +1 被检出");
+        // 本次自建的悬挂必须被检出（并行存在的其他悬挂条目不影响本断言）
+        assertTrue(report.getDanglingRefs().stream().anyMatch(r -> r.getHolidayId().equals(h.getId())),
+                "自建悬挂 holiday_id=" + h.getId() + " 应被检出，实际列表: "
+                        + report.getDanglingRefs().stream()
+                        .map(r -> r.getHolidayId() + "x" + r.getRefCount())
+                        .toList());
+        assertTrue(report.getDanglingRefs().stream()
+                        .filter(r -> r.getHolidayId().equals(h.getId()))
+                        .allMatch(r -> r.getRefCount() == 1L),
+                "自建悬挂引用行数应为 1");
+    }
+
+    @Test
+    @Order(12)
+    @DisplayName("年份边界下沉：定义端点越界年份拒绝（回归：此前仅查询端点有校验）")
+    void rejectOutOfRangeYearsOnDefinitionEndpoints() throws Exception {
+        // Service 层直接校验：2999 年定义此前会触发整年自动初始化灌数据
+        try {
+            service.createHoliday(dto("越界年份", SysHoliday.TYPE_HOLIDAY,
+                    LocalDate.of(2999, 1, 1), LocalDate.of(2999, 1, 1)));
+            throw new AssertionError("越界年份应拒绝");
+        } catch (Exception e) {
+            assertTrue(e.getMessage().contains("年份超出支持范围"), "应报年份边界错误，实际: " + e.getMessage());
+        }
+        // 区间横跨边界（起点合法终点越界）同样拒绝
+        try {
+            service.createHoliday(dto("跨边界区间", SysHoliday.TYPE_HOLIDAY,
+                    LocalDate.of(2100, 12, 30), LocalDate.of(2101, 1, 2)));
+            throw new AssertionError("终点越界应拒绝");
+        } catch (Exception e) {
+            assertTrue(e.getMessage().contains("年份超出支持范围"), "应报年份边界错误，实际: " + e.getMessage());
+        }
+        // 越界区间不应触发任何年份的自动初始化（2999/2101 无落库残留；
+        // 注意不能调 checkDate 验证——它本身会对越界年份触发自动初始化）
+        try (Connection conn = DriverManager.getConnection(jdbcUrl, dbUser, dbPassword);
+             Statement st = conn.createStatement();
+             var rs = st.executeQuery("SELECT COUNT(*) FROM sys_calendar_day WHERE year >= 2101 OR year <= 1999")) {
+            rs.next();
+            assertEquals(0, rs.getInt(1), "越界年份不应有任何日历行落库");
+        }
+    }
+
+    /** 巡检漂移注入辅助：独立 JDBC 连接执行单条 SQL（模拟绕过 Service 的外部改库） */
+    private static void execSql(String sql) throws Exception {
+        try (Connection conn = DriverManager.getConnection(jdbcUrl, dbUser, dbPassword);
+             Statement st = conn.createStatement()) {
+            st.execute(sql);
+        }
     }
 
     // ------------------------------------------------------------------

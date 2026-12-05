@@ -96,6 +96,18 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * 参数类型不匹配异常
+     * 如 /month?year=abcd（int 参数收到非数字）——按 400 返回参数错误而非 500
+     */
+    @ExceptionHandler(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class)
+    public Result<Void> handleMethodArgumentTypeMismatchException(
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException e) {
+        String message = "参数 " + e.getName() + " 类型错误: " + e.getValue();
+        log.warn(message);
+        return Result.error(ResultCode.BAD_REQUEST.getCode(), message);
+    }
+
+    /**
      * 请求方法不支持异常
      */
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)

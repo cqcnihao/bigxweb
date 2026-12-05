@@ -133,12 +133,10 @@ public class SysCalendarController extends BaseController {
     // ------------------------------------------------------------------
 
     /** 支持的年份范围：防误输入 500（LocalDate.of 对 0/负年抛异常），防恶意灌数据（自动初始化按年生成 365 行） */
-    private static final int MIN_YEAR = 2000;
-    private static final int MAX_YEAR = 2100;
-
     private void requireYear(int year) {
-        if (year < MIN_YEAR || year > MAX_YEAR) {
-            throw new BusinessException("400", "年份超出支持范围（" + MIN_YEAR + "-" + MAX_YEAR + "）");
+        if (year < CalendarService.MIN_YEAR || year > CalendarService.MAX_YEAR) {
+            throw new BusinessException("400", "年份超出支持范围（"
+                    + CalendarService.MIN_YEAR + "-" + CalendarService.MAX_YEAR + "）");
         }
     }
 
