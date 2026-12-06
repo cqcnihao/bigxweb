@@ -21,6 +21,12 @@ const routes = [
         meta: { title: '首页', icon: 'Odometer' }
       },
       {
+        path: 'profile',
+        name: 'Profile',
+        component: () => import('@/views/auth/Profile.vue'),
+        meta: { title: '个人信息', icon: 'User' }
+      },
+      {
         path: 'product',
         name: 'Product',
         component: () => import('@/views/ProductList.vue'),

@@ -1,9 +1,14 @@
 package com.cqcnihao.bigx.auth.controller;
 
 import cn.dev33.satoken.annotation.SaCheckLogin;
+import cn.dev33.satoken.stp.StpUtil;
+import com.cqcnihao.bigx.auth.dto.ChangePasswordDTO;
 import com.cqcnihao.bigx.auth.dto.LoginDTO;
 import com.cqcnihao.bigx.auth.dto.LoginVO;
+import com.cqcnihao.bigx.auth.dto.ProfileDTO;
+import com.cqcnihao.bigx.auth.dto.ProfileVO;
 import com.cqcnihao.bigx.auth.service.AuthService;
+import com.cqcnihao.bigx.auth.service.UserService;
 import com.cqcnihao.bigx.common.Result;
 import com.cqcnihao.bigx.encrypt.annotation.SmEncrypt;
 import com.cqcnihao.bigx.encrypt.annotation.SmPlain;
@@ -28,6 +33,7 @@ import java.util.Map;
 public class AuthController extends BaseController {
 
     private final AuthService authService;
+    private final UserService userService;
     /**
      * 延迟注入：关闭加密（BIG_ENCRYPT_ENABLED=false）时 SmCryptoService 不存在，
      * 若用构造器硬依赖会导致整个 auth 服务无法启动。
@@ -53,6 +59,30 @@ public class AuthController extends BaseController {
     @GetMapping("/me")
     public Result<LoginVO> me() {
         return Result.success(authService.getCurrentUser());
+    }
+
+    @Operation(summary = "个人资料", description = "当前登录人完整资料（含部门/角色/最近登录），登录即可，无权限码")
+    @SaCheckLogin
+    @GetMapping("/profile")
+    public Result<ProfileVO> profile() {
+        return Result.success(userService.getProfile(StpUtil.getLoginIdAsLong()));
+    }
+
+    @Operation(summary = "修改个人资料", description = "仅昵称/邮箱/手机号三项自助可改")
+    @SaCheckLogin
+    @PutMapping("/profile")
+    @OperationLog(module = "个人信息", operationType = "update", description = "修改个人资料")
+    public Result<ProfileVO> updateProfile(@Valid @RequestBody ProfileDTO dto) {
+        return Result.success(userService.updateProfile(StpUtil.getLoginIdAsLong(), dto));
+    }
+
+    @Operation(summary = "修改密码", description = "验证旧密码后更新并踢当前会话下线，需重新登录")
+    @SaCheckLogin
+    @PutMapping("/profile/password")
+    @OperationLog(module = "个人信息", operationType = "update", description = "修改密码")
+    public Result<Void> changePassword(@Valid @RequestBody ChangePasswordDTO dto) {
+        userService.changePassword(StpUtil.getLoginIdAsLong(), dto);
+        return Result.success();
     }
 
     @SmPlain

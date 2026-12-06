@@ -4,6 +4,9 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.cqcnihao.bigx.auth.dto.ChangePasswordDTO;
+import com.cqcnihao.bigx.auth.dto.ProfileDTO;
+import com.cqcnihao.bigx.auth.dto.ProfileVO;
 import com.cqcnihao.bigx.auth.dto.UserDTO;
 import com.cqcnihao.bigx.auth.dto.UserVO;
 import com.cqcnihao.bigx.auth.entity.SysDept;
@@ -210,6 +213,105 @@ public class UserServiceImpl implements UserService {
         // 审计补全：强制退出落 sys_login_log（login_status=3，此前为预留值无写入点）
         recordForcedLogout(userId, user.getUsername());
         log.info("踢人下线: userId={} username={}", userId, user.getUsername());
+    }
+
+    // ------------------------------------------------------------------
+    // 个人信息自助（/auth/profile，登录即可，无权限码）
+    // ------------------------------------------------------------------
+
+    @Override
+    public ProfileVO getProfile(Long userId) {
+        return toProfileVO(requireUser(userId));
+    }
+
+    @Override
+    public ProfileVO updateProfile(Long userId, ProfileDTO dto) {
+        SysUser user = requireUser(userId);
+        if (dto.getNickname() != null) {
+            user.setNickname(dto.getNickname().trim());
+        }
+        if (dto.getEmail() != null) {
+            user.setEmail(dto.getEmail().trim());
+        }
+        if (dto.getPhone() != null) {
+            user.setPhone(dto.getPhone().trim());
+        }
+        userMapper.updateById(user);
+        log.info("自助修改资料: userId={} username={}", userId, user.getUsername());
+        return toProfileVO(user);
+    }
+
+    @Override
+    public void changePassword(Long userId, ChangePasswordDTO dto) {
+        // 常规 selectById 因 password 列 select=false 不含哈希，改密校验必须走显式全列查询
+        SysUser full = userMapper.selectByIdWithPassword(userId);
+        if (full == null) {
+            throw new BusinessException("404", "用户不存在");
+        }
+        if (!verifyPassword(dto.getOldPassword(), full.getPassword(), full.getSalt())) {
+            throw new BusinessException("400", "旧密码不正确");
+        }
+        if (verifyPassword(dto.getNewPassword(), full.getPassword(), full.getSalt())) {
+            throw new BusinessException("400", "新密码不能与旧密码相同");
+        }
+        // 变更密码同时轮换盐（新盐 + 新哈希），旧哈希彻底失效
+        String salt = newSalt();
+        full.setSalt(salt);
+        full.setPassword(hashPassword(salt, dto.getNewPassword()));
+        userMapper.updateById(full);
+        // 踢当前会话下线强制重新登录：改密后旧 token 立即失效，防止会话被劫持后继续使用
+        StpUtil.logout(userId);
+        log.info("自助修改密码成功: userId={} username={}", userId, full.getUsername());
+    }
+
+    /** 查用户，不存在抛 404（自助入口 userId 来自登录态，不来自参数，无越权面） */
+    private SysUser requireUser(Long userId) {
+        if (userId == null) {
+            throw new BusinessException("400", "userId 不能为空");
+        }
+        SysUser user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException("404", "用户不存在");
+        }
+        return user;
+    }
+
+    /** 个人信息 VO 组装（部门名一次联查；roles 取 code 列表） */
+    private ProfileVO toProfileVO(SysUser user) {
+        ProfileVO vo = new ProfileVO();
+        vo.setUserId(user.getId());
+        vo.setUsername(user.getUsername());
+        vo.setNickname(user.getNickname());
+        vo.setEmail(user.getEmail());
+        vo.setPhone(user.getPhone());
+        vo.setDeptId(user.getDeptId());
+        if (user.getDeptId() != null) {
+            SysDept dept = deptMapper.selectById(user.getDeptId());
+            vo.setDeptName(dept == null ? null : dept.getDeptName());
+        }
+        List<String> roles = userMapper.selectRoleCodesByUserId(user.getId());
+        vo.setRoles(roles != null ? roles : List.of());
+        vo.setLastLoginTime(user.getLastLoginTime());
+        vo.setLastLoginIp(user.getLastLoginIp());
+        vo.setCreateTime(user.getCreateTime());
+        return vo;
+    }
+
+    /** 旧密码校验（与 AuthServiceImpl.verifyPassword 同语义：兼容 {bcrypt} 前缀与无盐存量数据） */
+    private boolean verifyPassword(String raw, String stored, String salt) {
+        if (raw == null || stored == null) {
+            return false;
+        }
+        String hash = stored.startsWith("{bcrypt}") ? stored.substring(8) : stored;
+        if (!hash.startsWith("$2a$") && !hash.startsWith("$2b$") && !hash.startsWith("$2y$")) {
+            return false;
+        }
+        String candidate = (salt == null || salt.isBlank()) ? raw : salt + raw;
+        try {
+            return BCrypt.checkpw(candidate, hash);
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     /** 强制退出审计：login_status=3，failReason 记录操作者；审计失败不阻断踢人动作 */

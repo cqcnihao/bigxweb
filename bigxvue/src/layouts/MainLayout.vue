@@ -145,7 +145,7 @@ async function handleCommand(cmd) {
       // cancelled
     }
   } else if (cmd === 'profile') {
-    ElMessage.info('个人信息功能开发中')
+    router.push('/profile')
   }
 }
 </script>

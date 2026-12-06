@@ -19,6 +19,14 @@ public interface SysUserMapper extends BaseMapper<SysUser> {
             "GROUP BY u.id")
     SysUser selectByUsernameWithRoles(@Param("username") String username);
 
+    /**
+     * 按 id 取含密码哈希的用户行（改密校验旧密码用）。
+     * 实体 password 列标注 select=false（常规查询不回传密码），此处手写 SQL 显式取全列绕过；
+     * 仅限自助改密场景调用，禁止进入任何 VO 回传链路。
+     */
+    @Select("SELECT u.* FROM sys_user u WHERE u.id = #{userId}")
+    SysUser selectByIdWithPassword(@Param("userId") Long userId);
+
     @Select("SELECT r.role_code FROM sys_role r " +
             "INNER JOIN sys_user_role ur ON r.role_code = ur.role_code " +
             "WHERE ur.user_id = #{userId} AND r.status = 1")

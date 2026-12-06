@@ -29,3 +29,18 @@ export function logout() {
 export function getCurrentUser() {
   return request.get('/auth/me')
 }
+
+/** 个人资料（当前登录人完整信息） */
+export function getProfile() {
+  return request.get('/auth/profile')
+}
+
+/** 修改个人资料（仅昵称/邮箱/手机号） */
+export function updateProfile(data) {
+  return request.put('/auth/profile', data)
+}
+
+/** 修改密码（成功后旧会话失效，需重新登录） */
+export function changePassword(data) {
+  return request.put('/auth/profile/password', data)
+}
