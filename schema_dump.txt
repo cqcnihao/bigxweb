@@ -4,8 +4,8 @@
   输出文件: D:\bigxweb\schema_dump.txt
 ============================================================
   数据库: cqc_db
-  表数量: 33
-  表列表: [big_vault_audit_log, big_vault_policy, big_vault_rotation_record, big_vault_rotation_rule, netty_chat_message, operation_log, qrtz_blob_triggers, qrtz_calendars, qrtz_cron_triggers, qrtz_fired_triggers, qrtz_job_details, qrtz_locks, qrtz_paused_trigger_grps, qrtz_scheduler_state, qrtz_simple_triggers, qrtz_simprop_triggers, qrtz_triggers, scheduled_execution_logs, scheduled_tasks, sys_dept, sys_dept_role, sys_dict_data, sys_dict_data_lang, sys_dict_type, sys_login_log, sys_menu, sys_permission, sys_role, sys_role_menu, sys_role_permission, sys_tenant, sys_user, sys_user_role]
+  表数量: 37
+  表列表: [big_vault_audit_log, big_vault_policy, big_vault_rotation_record, big_vault_rotation_rule, netty_chat_message, operation_log, qrtz_blob_triggers, qrtz_calendars, qrtz_cron_triggers, qrtz_fired_triggers, qrtz_job_details, qrtz_locks, qrtz_paused_trigger_grps, qrtz_scheduler_state, qrtz_simple_triggers, qrtz_simprop_triggers, qrtz_triggers, scheduled_execution_logs, scheduled_tasks, sys_calendar_day, sys_dept, sys_dept_role, sys_dict_data, sys_dict_data_lang, sys_dict_type, sys_holiday, sys_login_log, sys_menu, sys_permission, sys_post, sys_role, sys_role_menu, sys_role_permission, sys_tenant, sys_user, sys_user_post, sys_user_role]
 
 ------------------------------------------------------------
   TABLE: big_vault_audit_log
@@ -279,7 +279,7 @@
       KEY `idx_create_time` (`create_time`),
       KEY `idx_module` (`module`),
       KEY `idx_trace_id` (`trace_id`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=967 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='操作日志审计表'
+    ) ENGINE=InnoDB AUTO_INCREMENT=1095 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='操作日志审计表'
 
   [COLUMNS]
     Field            sssss
@@ -845,6 +845,51 @@
     1    idx_status                   N      status              
 
 ------------------------------------------------------------
+  TABLE: sys_calendar_day
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `sys_calendar_day` (
+      `id` bigint NOT NULL AUTO_INCREMENT,
+      `region` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'CN' COMMENT '地区编码',
+      `calendar_date` date NOT NULL COMMENT '日期',
+      `year` int NOT NULL COMMENT '年',
+      `month` int NOT NULL COMMENT '月 1-12',
+      `day` int NOT NULL COMMENT '日 1-31',
+      `week_day` tinyint NOT NULL COMMENT '星期 1-周一 … 7-周日',
+      `day_type` tinyint NOT NULL COMMENT '1-工作日 2-周末 3-节假日 4-调休上班',
+      `holiday_id` bigint DEFAULT NULL COMMENT '来源 sys_holiday.id（自然日/周末为 NULL）',
+      `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
+      `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `uk_region_date` (`region`,`calendar_date`),
+      KEY `idx_year_month` (`region`,`year`,`month`)
+    ) ENGINE=InnoDB AUTO_INCREMENT=24977 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统日历日明细表'
+
+  [COLUMNS]
+    Field                                          sssss
+    id                                             sssss
+    region                                         sssss
+    calendar_date                                  sssss
+    year                                           sssss
+    month                                          sssss
+    day                                            sssss
+    week_day                                       sssss
+    day_type                                       sssss
+    holiday_id                                     sssss
+    create_time                                    sssss
+    update_time                                    sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    uk_region_date               Y      region              
+    2    uk_region_date               Y      calendar_date       
+    1    idx_year_month               N      region              
+    2    idx_year_month               N      year                
+    3    idx_year_month               N      month               
+
+------------------------------------------------------------
   TABLE: sys_dept
 ------------------------------------------------------------
   [DDL]
@@ -1030,6 +1075,49 @@
     1    uk_dict_code                 Y      dict_code           
 
 ------------------------------------------------------------
+  TABLE: sys_holiday
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `sys_holiday` (
+      `id` bigint NOT NULL AUTO_INCREMENT,
+      `region` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'CN' COMMENT '地区编码',
+      `timezone` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT 'Asia/Shanghai' COMMENT '地区参考时区',
+      `holiday_name` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '节假日名称，如 春节',
+      `holiday_type` tinyint NOT NULL COMMENT '1-法定放假 2-调休上班',
+      `holiday_kind` tinyint NOT NULL DEFAULT '1' COMMENT '节日类别 1-国家法定 2-部分公民 3-地方/企业',
+      `start_date` date NOT NULL COMMENT '起始日',
+      `end_date` date NOT NULL COMMENT '结束日（单日与 start_date 相同）',
+      `year` int NOT NULL COMMENT '归属年份（按 start_date 取）',
+      `remark` varchar(256) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '备注（如国务院办公厅安排依据）',
+      `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
+      `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (`id`),
+      KEY `idx_region_year` (`region`,`year`)
+    ) ENGINE=InnoDB AUTO_INCREMENT=158 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='节假日定义表'
+
+  [COLUMNS]
+    Field                                          sssss
+    id                                             sssss
+    region                                         sssss
+    timezone                                       sssss
+    holiday_name                                   sssss
+    holiday_type                                   sssss
+    holiday_kind                                   sssss
+    start_date                                     sssss
+    end_date                                       sssss
+    year                                           sssss
+    remark                                         sssss
+    create_time                                    sssss
+    update_time                                    sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    idx_region_year              N      region              
+    2    idx_region_year              N      year                
+
+------------------------------------------------------------
   TABLE: sys_login_log
 ------------------------------------------------------------
   [DDL]
@@ -1044,7 +1132,7 @@
       `user_agent` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '浏览器UA',
       `login_time` datetime DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY (`id`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=390 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='登录审计日志'
+    ) ENGINE=InnoDB AUTO_INCREMENT=405 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='登录审计日志'
 
   [COLUMNS]
     Field              sssss
@@ -1084,7 +1172,7 @@
       `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       PRIMARY KEY (`id`),
       UNIQUE KEY `menu_code` (`menu_code`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=475 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统菜单表'
+    ) ENGINE=InnoDB AUTO_INCREMENT=487 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统菜单表'
 
   [COLUMNS]
     Field                                          sssss
@@ -1125,7 +1213,7 @@
       `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY (`id`),
       UNIQUE KEY `perm_code` (`perm_code`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=5937 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统权限表'
+    ) ENGINE=InnoDB AUTO_INCREMENT=6208 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统权限表'
 
   [COLUMNS]
     Field              sssss
@@ -1144,6 +1232,40 @@
     --------------------------------------------------------------
     1    PRIMARY                      Y      id                  
     1    perm_code                    Y      perm_code           
+
+------------------------------------------------------------
+  TABLE: sys_post
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `sys_post` (
+      `id` bigint NOT NULL AUTO_INCREMENT,
+      `post_code` varchar(64) NOT NULL COMMENT '岗位编码，唯一',
+      `post_name` varchar(64) NOT NULL COMMENT '岗位名称',
+      `sort` int DEFAULT '0' COMMENT '排序',
+      `status` tinyint DEFAULT '1' COMMENT '0-禁用 1-启用',
+      `remark` varchar(256) DEFAULT NULL COMMENT '备注',
+      `create_time` datetime DEFAULT NULL,
+      `update_time` datetime DEFAULT NULL,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `uk_post_code` (`post_code`)
+    ) ENGINE=InnoDB AUTO_INCREMENT=13 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='岗位表'
+
+  [COLUMNS]
+    Field           sssss
+    id              sssss
+    post_code       sssss
+    post_name       sssss
+    sort            sssss
+    status          sssss
+    remark          sssss
+    create_time     sssss
+    update_time     sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    uk_post_code                 Y      post_code           
 
 ------------------------------------------------------------
   TABLE: sys_role
@@ -1191,7 +1313,7 @@
       `menu_id` bigint NOT NULL,
       PRIMARY KEY (`id`),
       UNIQUE KEY `uk_role_menu` (`role_code`,`menu_id`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=1256 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='角色菜单中间表'
+    ) ENGINE=InnoDB AUTO_INCREMENT=1268 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='角色菜单中间表'
 
   [COLUMNS]
     Field           sssss
@@ -1216,7 +1338,7 @@
       `perm_code` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL,
       PRIMARY KEY (`id`),
       UNIQUE KEY `uk_role_perm` (`role_code`,`perm_code`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=2535 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='角色权限中间表'
+    ) ENGINE=InnoDB AUTO_INCREMENT=2734 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='角色权限中间表'
 
   [COLUMNS]
     Field           sssss
@@ -1322,6 +1444,29 @@
     1    username                     Y      username            
 
 ------------------------------------------------------------
+  TABLE: sys_user_post
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `sys_user_post` (
+      `user_id` bigint NOT NULL COMMENT '用户 ID',
+      `post_code` varchar(64) NOT NULL COMMENT '岗位编码',
+      PRIMARY KEY (`user_id`,`post_code`),
+      KEY `idx_post_code` (`post_code`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户-岗位关联'
+
+  [COLUMNS]
+    Field        sssss
+    user_id      sssss
+    post_code    sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      user_id             
+    2    PRIMARY                      Y      post_code           
+    1    idx_post_code                N      post_code           
+
+------------------------------------------------------------
   TABLE: sys_user_role
 ------------------------------------------------------------
   [DDL]
@@ -1331,7 +1476,7 @@
       `role_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
       PRIMARY KEY (`id`),
       UNIQUE KEY `uk_user_role` (`user_id`,`role_code`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=76 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户角色中间表'
+    ) ENGINE=InnoDB AUTO_INCREMENT=78 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户角色中间表'
 
   [COLUMNS]
     Field           sssss
@@ -1347,5 +1492,5 @@
     2    uk_user_role                 Y      role_code           
 
 ============================================================
-  DONE. 共 33 张表
+  DONE. 共 37 张表
 ============================================================

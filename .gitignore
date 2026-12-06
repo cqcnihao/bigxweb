@@ -37,6 +37,10 @@ dist/
 _inventory.txt
 test_envelope.json
 login_body.json
+
+# OCR 运行时资源（语言包 40MB+ 与样本图，不入库；路径配置见 application.yml big.ocr）
+tessdata/
+ocr-samples/
 GenLic.java
 test_*.m?js
 test-*.m?js

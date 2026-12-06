@@ -92,11 +92,26 @@ big:
       max-ip-fail-count: 20
       ip-fail-window-minutes: 10
       max-captcha-per-minute: 30
+      # 强制滑动验证码：true 时登录必须携带 AJ-Captcha 凭证（防爆破强度叠加）
+      sliding-captcha-required: ${SLIDING_CAPTCHA_REQUIRED:false}
   encrypt:
     enabled: ${BIG_ENCRYPT_ENABLED:true}
     interceptor-enabled: true
     replay-check: ${BIG_ENCRYPT_REPLAY_CHECK:true}
     sign-response: ${SM2_SIGN_RESPONSE:true}
+    # skip-paths 为整表替换（非合并）：默认 6 项必须整表抄入再追加，
+    # 否则 Swagger/actuator 明文豁免丢失。追加两项为服务间调用端点——
+    # big-flow/big-quartz 定时任务无用户上下文、Java 客户端不走国密信封，明文调用。
+    # （前端管理页不使用这两个端点，零前端影响；数据为节假日公开信息，低敏）
+    skip-paths:
+      - /actuator
+      - /error
+      - /doc.html
+      - /webjars
+      - /swagger-resources
+      - /v3/api-docs
+      - /auth/calendar/check
+      - /auth/calendar/workdays
     sm4:
       default-key-id: ${SM4_DEFAULT_KEY_ID:v1}
       keys:
