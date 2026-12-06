@@ -11,12 +11,16 @@ import com.cqcnihao.bigx.auth.dto.UserDTO;
 import com.cqcnihao.bigx.auth.dto.UserVO;
 import com.cqcnihao.bigx.auth.entity.SysDept;
 import com.cqcnihao.bigx.auth.entity.SysLoginLog;
+import com.cqcnihao.bigx.auth.entity.SysPost;
 import com.cqcnihao.bigx.auth.entity.SysRole;
 import com.cqcnihao.bigx.auth.entity.SysUser;
+import com.cqcnihao.bigx.auth.entity.SysUserPost;
 import com.cqcnihao.bigx.auth.entity.SysUserRole;
 import com.cqcnihao.bigx.auth.mapper.SysDeptMapper;
 import com.cqcnihao.bigx.auth.mapper.SysLoginLogMapper;
+import com.cqcnihao.bigx.auth.mapper.SysPostMapper;
 import com.cqcnihao.bigx.auth.mapper.SysRoleMapper;
+import com.cqcnihao.bigx.auth.mapper.SysUserPostMapper;
 import com.cqcnihao.bigx.auth.mapper.SysUserMapper;
 import com.cqcnihao.bigx.auth.mapper.SysUserRoleMapper;
 import com.cqcnihao.bigx.auth.service.UserService;
@@ -69,6 +73,8 @@ public class UserServiceImpl implements UserService {
     private final SysUserMapper userMapper;
     private final SysRoleMapper roleMapper;
     private final SysUserRoleMapper userRoleMapper;
+    private final SysPostMapper postMapper;
+    private final SysUserPostMapper userPostMapper;
     private final SysDeptMapper deptMapper;
     private final SysLoginLogMapper loginLogMapper;
 
@@ -84,10 +90,13 @@ public class UserServiceImpl implements UserService {
         List<UserVO> vos = page.getRecords().stream().map(this::toVO).toList();
         Map<Long, List<Long>> roleMap = loadRoleIdsByUserIds(
                 vos.stream().map(UserVO::getUserId).toList());
+        Map<Long, List<Long>> postMap = loadPostIdsByUserIds(
+                vos.stream().map(UserVO::getUserId).toList());
         Map<Long, String> deptMap = loadDeptNamesByDeptIds(
                 vos.stream().map(UserVO::getDeptId).filter(Objects::nonNull).distinct().toList());
         vos.forEach(vo -> {
             vo.setRoleIds(roleMap.getOrDefault(vo.getUserId(), List.of()));
+            vo.setPostIds(postMap.getOrDefault(vo.getUserId(), List.of()));
             vo.setDeptName(deptMap.get(vo.getDeptId()));
         });
         Page<UserVO> result = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
@@ -105,6 +114,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public UserVO create(UserDTO dto) {
         Long count = userMapper.selectCount(
                 new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, dto.getUsername()));
@@ -130,11 +140,16 @@ public class UserServiceImpl implements UserService {
         // 单租户阶段固定默认租户（sys_tenant 种子数据 id=default）
         user.setTenantId("default");
         userMapper.insert(user);
+        // 岗位全量覆盖（postIds=null 时不操作岗位，与前端未启用岗位选择的场景兼容）
+        if (dto.getPostIds() != null) {
+            assignPosts(user.getId(), dto.getPostIds());
+        }
         log.info("新增用户 {} (id={})", user.getUsername(), user.getId());
-        return attachDeptName(toVO(user));
+        return attachRoleIdsAndDept(toVO(user));
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public UserVO update(UserDTO dto) {
         if (dto.getUserId() == null) {
             throw new BusinessException("400", "userId 不能为空");
@@ -168,6 +183,9 @@ public class UserServiceImpl implements UserService {
             user.setStatus(dto.getStatus());
         }
         userMapper.updateById(user);
+        if (dto.getPostIds() != null) {
+            assignPosts(user.getId(), dto.getPostIds());
+        }
         log.info("编辑用户 {} (id={})", user.getUsername(), user.getId());
         return attachRoleIdsAndDept(toVO(user));
     }
@@ -189,6 +207,8 @@ public class UserServiceImpl implements UserService {
         }
         userMapper.deleteById(id);
         userRoleMapper.delete(new LambdaQueryWrapper<SysUserRole>().eq(SysUserRole::getUserId, id));
+        // 清理岗位关联（防孤儿行导致岗位计数虚高）
+        userPostMapper.delete(new LambdaQueryWrapper<SysUserPost>().eq(SysUserPost::getUserId, id));
         log.info("删除用户 id={}", id);
     }
 
@@ -419,8 +439,34 @@ public class UserServiceImpl implements UserService {
     private UserVO attachRoleIdsAndDept(UserVO vo) {
         vo.setRoleIds(loadRoleIdsByUserIds(List.of(vo.getUserId()))
                 .getOrDefault(vo.getUserId(), List.of()));
+        vo.setPostIds(userPostMapper.selectPostIdsByUserId(vo.getUserId()));
         vo.setDeptName(attachDeptName(vo).getDeptName());
         return vo;
+    }
+
+    /**
+     * 岗位全量覆盖式分配（对齐 assignRoles 惯例）：postIds → sys_post.id 校验并映射 post_code 落库。
+     * 不存在或已禁用的岗位拒绝；postIds 为空列表 = 清空全部岗位。
+     */
+    private void assignPosts(Long userId, List<Long> postIds) {
+        Set<Long> wantedIds = postIds == null ? Set.of()
+                : new HashSet<>(postIds.stream().filter(Objects::nonNull).toList());
+        List<SysPost> posts = wantedIds.isEmpty() ? List.of()
+                : postMapper.selectList(new LambdaQueryWrapper<SysPost>()
+                        .in(SysPost::getId, wantedIds)
+                        .eq(SysPost::getStatus, 1));
+        if (posts.size() != wantedIds.size()) {
+            throw new BusinessException("400", "包含不存在或已禁用的岗位");
+        }
+        userPostMapper.delete(new LambdaQueryWrapper<SysUserPost>().eq(SysUserPost::getUserId, userId));
+        for (SysPost post : posts) {
+            SysUserPost up = new SysUserPost();
+            up.setUserId(userId);
+            up.setPostCode(post.getPostCode());
+            userPostMapper.insert(up);
+        }
+        log.info("用户 id={} 分配岗位: {}", userId,
+                posts.stream().map(SysPost::getPostCode).toList());
     }
 
     /** 单个 VO 回填 deptName */
@@ -441,6 +487,30 @@ public class UserServiceImpl implements UserService {
         }
         return deptMapper.selectBatchIds(deptIds).stream()
                 .collect(Collectors.toMap(SysDept::getId, SysDept::getDeptName, (a, b) -> a));
+    }
+
+    /** 批量查询 userId → postIds 映射（page 列表回显岗位，避免 N+1） */
+    private Map<Long, List<Long>> loadPostIdsByUserIds(List<Long> userIds) {
+        if (userIds.isEmpty()) {
+            return Map.of();
+        }
+        List<SysUserPost> links = userPostMapper.selectList(
+                new LambdaQueryWrapper<SysUserPost>().in(SysUserPost::getUserId, userIds));
+        if (links.isEmpty()) {
+            return Map.of();
+        }
+        List<SysPost> posts = postMapper.selectList(new LambdaQueryWrapper<SysPost>()
+                .in(SysPost::getPostCode, links.stream().map(SysUserPost::getPostCode).distinct().toList()));
+        Map<String, Long> codeToId = posts.stream()
+                .collect(Collectors.toMap(SysPost::getPostCode, SysPost::getId, (a, b) -> a));
+        Map<Long, List<Long>> result = new HashMap<>();
+        for (SysUserPost link : links) {
+            Long postId = codeToId.get(link.getPostCode());
+            if (postId != null) {
+                result.computeIfAbsent(link.getUserId(), k -> new java.util.ArrayList<>()).add(postId);
+            }
+        }
+        return result;
     }
 
     private Map<Long, List<Long>> loadRoleIdsByUserIds(List<Long> userIds) {

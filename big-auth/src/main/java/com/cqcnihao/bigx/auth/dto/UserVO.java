@@ -43,4 +43,7 @@ public class UserVO implements Serializable {
 
     /** 已分配角色 ID 列表（sys_user_role.role_code → sys_role.id 映射回前端） */
     private List<Long> roleIds;
+
+    /** 已分配岗位 ID 列表（sys_user_post.post_code → sys_post.id 映射回前端） */
+    private List<Long> postIds;
 }

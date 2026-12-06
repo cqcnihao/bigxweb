@@ -6,6 +6,7 @@ import lombok.Data;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.List;
 
 /**
  * 用户管理请求体（新增 / 编辑共用，对齐前端 UserList.vue formData）
@@ -37,4 +38,7 @@ public class UserDTO implements Serializable {
 
     /** 0-禁用 1-启用（前端为 null 时按 1 处理） */
     private Integer status;
+
+    /** 岗位 ID 列表（sys_post.id；全量覆盖式落库转 post_code，null 表示本次不操作岗位） */
+    private List<Long> postIds;
 }

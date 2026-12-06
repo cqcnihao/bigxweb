@@ -627,3 +627,111 @@ VALUES ('admin', @cal_page_id), ('admin', @cal_btn_id);
 ALTER TABLE `sys_holiday`
     ADD COLUMN `holiday_kind` tinyint NOT NULL DEFAULT 1 COMMENT '节日类别 1-国家法定 2-部分公民 3-地方/企业' AFTER `holiday_type`;
 -- =========================================================================
+-- 操作日志审计（2026-12-06 补齐展示层：表由 big-web-common OperationLogAspect 落库，
+-- 数据此前已积累，本段补 建表种子（新库）+ 权限码 + 菜单双轨 + admin 绑定）
+-- =========================================================================
+
+-- 1. 建表种子（对齐线上真实库结构；存量库已存在则 IGNORE 无效化——CREATE TABLE IF NOT EXISTS）
+CREATE TABLE IF NOT EXISTS `operation_log` (
+    `id` bigint NOT NULL AUTO_INCREMENT,
+    `request_method` varchar(16) DEFAULT NULL COMMENT '请求方法 GET/POST/PUT/DELETE',
+    `request_uri` varchar(512) DEFAULT NULL COMMENT '请求 URI',
+    `client_ip` varchar(64) DEFAULT NULL COMMENT '客户端 IP',
+    `client_id` varchar(128) DEFAULT NULL COMMENT '客户端标识 X-Client-Id',
+    `user_id` varchar(128) DEFAULT NULL COMMENT '用户标识 X-User-Id',
+    `request_params` text COMMENT '请求参数 JSON',
+    `request_headers` varchar(512) DEFAULT NULL COMMENT '请求头摘要 JSON',
+    `response_status` varchar(16) DEFAULT NULL COMMENT '响应状态 SUCCESS/FAIL/ERROR',
+    `response_code` varchar(32) DEFAULT NULL COMMENT '响应码',
+    `response_data` text COMMENT '响应数据 JSON（截断存储）',
+    `error_message` varchar(512) DEFAULT NULL COMMENT '异常信息',
+    `module` varchar(128) DEFAULT NULL COMMENT '所属模块',
+    `operation_type` varchar(32) DEFAULT NULL COMMENT '操作类型 QUERY/CREATE/UPDATE/DELETE',
+    `description` varchar(512) DEFAULT NULL COMMENT '操作描述',
+    `execution_time` bigint DEFAULT NULL COMMENT '执行耗时 (ms)',
+    `trace_id` varchar(128) DEFAULT NULL COMMENT '链路追踪 ID X-Trace-Id',
+    `request_from` varchar(64) DEFAULT NULL COMMENT '请求来源 X-Request-From',
+    `api_version` varchar(32) DEFAULT NULL COMMENT 'API 版本 X-Api-Version',
+    `service_name` varchar(64) DEFAULT NULL COMMENT '服务名称',
+    `create_time` datetime DEFAULT NULL COMMENT '记录创建时间',
+    PRIMARY KEY (`id`),
+    KEY `idx_create_time` (`create_time`),
+    KEY `idx_module` (`module`),
+    KEY `idx_trace_id` (`trace_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='操作日志审计表';
+
+-- 2. 权限码（只读二分：审计查询为 list 级，无删除入口——审计保轨迹）
+INSERT IGNORE INTO `sys_permission` (`perm_code`, `perm_name`, `resource_type`, `module`, `parent_id`, `sort`, `status`)
+VALUES
+('auth:oplog:list', '操作日志查询', 1, 'auth', 0, 32, 1);
+
+-- 3. admin 权限绑定
+INSERT IGNORE INTO `sys_role_permission` (`role_code`, `perm_code`)
+SELECT 'admin', `perm_code` FROM `sys_permission` WHERE `perm_code` = 'auth:oplog:list';
+
+-- 4. 菜单双轨：页面节点挂「系统管理」(id=1) 下（操作日志为纯查询页面，无按钮节点）
+INSERT IGNORE INTO `sys_menu`
+    (`parent_id`, `menu_name`, `menu_code`, `path`, `component`, `icon`, `menu_type`, `sort`, `visible`, `status`, `perms`)
+VALUES
+    (1, '操作日志', 'auth-oplog', '/auth/oplog', 'auth/OpLogList', 'Memo', 2, 72, 1, 1, 'auth:oplog:list');
+
+SET @oplog_page_id = (SELECT `id` FROM `sys_menu` WHERE `menu_code` = 'auth-oplog' LIMIT 1);
+INSERT IGNORE INTO `sys_role_menu` (`role_code`, `menu_id`)
+VALUES ('admin', @oplog_page_id);
+-- =========================================================================
+-- 岗位管理（2026-12-06）：行政岗位维度，与角色（权限集合）、部门（组织树）正交。
+-- 用户-岗位关联 post_code 对齐 sys_user_role 的 code 关联惯例。
+-- =========================================================================
+
+-- 1. 建表种子（存量库幂等）
+CREATE TABLE IF NOT EXISTS `sys_post` (
+    `id` bigint NOT NULL AUTO_INCREMENT,
+    `post_code` varchar(64) NOT NULL COMMENT '岗位编码，唯一',
+    `post_name` varchar(64) NOT NULL COMMENT '岗位名称',
+    `sort` int DEFAULT 0 COMMENT '排序',
+    `status` tinyint DEFAULT 1 COMMENT '0-禁用 1-启用',
+    `remark` varchar(256) DEFAULT NULL COMMENT '备注',
+    `create_time` datetime DEFAULT NULL,
+    `update_time` datetime DEFAULT NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_post_code` (`post_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='岗位表';
+
+CREATE TABLE IF NOT EXISTS `sys_user_post` (
+    `user_id` bigint NOT NULL COMMENT '用户 ID',
+    `post_code` varchar(64) NOT NULL COMMENT '岗位编码（对齐 sys_user_role 关联惯例）',
+    PRIMARY KEY (`user_id`, `post_code`),
+    KEY `idx_post_code` (`post_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户-岗位关联';
+
+-- 2. 岗位种子数据
+INSERT IGNORE INTO `sys_post` (`post_code`, `post_name`, `sort`, `status`, `remark`, `create_time`, `update_time`)
+VALUES
+    ('ceo', '总经理', 1, 1, '行政岗位种子', NOW(), NOW()),
+    ('tech-lead', '技术经理', 2, 1, '行政岗位种子', NOW(), NOW()),
+    ('dev', '开发工程师', 3, 1, '行政岗位种子', NOW(), NOW()),
+    ('qa', '测试工程师', 4, 1, '行政岗位种子', NOW(), NOW());
+
+-- 3. 权限码（标准 list/create/update/delete 四分）
+INSERT IGNORE INTO `sys_permission` (`perm_code`, `perm_name`, `resource_type`, `module`, `parent_id`, `sort`, `status`)
+VALUES
+('auth:post:list',   '岗位列表', 1, 'auth', 0, 33, 1),
+('auth:post:create', '新增岗位', 1, 'auth', 0, 34, 1),
+('auth:post:update', '编辑岗位', 1, 'auth', 0, 35, 1),
+('auth:post:delete', '删除岗位', 1, 'auth', 0, 36, 1);
+
+-- 4. admin 权限绑定
+INSERT IGNORE INTO `sys_role_permission` (`role_code`, `perm_code`)
+SELECT 'admin', `perm_code` FROM `sys_permission` WHERE `perm_code` LIKE 'auth:post%';
+
+-- 5. 菜单双轨：页面节点挂「系统管理」(id=1) 下（岗位为纯 CRUD，无独立按钮节点——
+--    操作按钮按权限码前端控制，与部门管理同模式）
+INSERT IGNORE INTO `sys_menu`
+    (`parent_id`, `menu_name`, `menu_code`, `path`, `component`, `icon`, `menu_type`, `sort`, `visible`, `status`, `perms`)
+VALUES
+    (1, '岗位管理', 'auth-post', '/auth/post', 'auth/PostList', 'Suitcase', 2, 73, 1, 1, 'auth:post:list');
+
+SET @post_page_id = (SELECT `id` FROM `sys_menu` WHERE `menu_code` = 'auth-post' LIMIT 1);
+INSERT IGNORE INTO `sys_role_menu` (`role_code`, `menu_id`)
+VALUES ('admin', @post_page_id);
+-- =========================================================================

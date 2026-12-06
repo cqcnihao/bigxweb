@@ -72,6 +72,18 @@
             style="width: 100%"
           />
         </el-form-item>
+        <el-form-item label="岗位">
+          <el-select
+            v-model="formData.postIds"
+            multiple
+            collapse-tags
+            collapse-tags-tooltip
+            placeholder="选择岗位（可多选）"
+            style="width: 100%"
+          >
+            <el-option v-for="p in allPosts" :key="p.postId" :label="p.postName" :value="p.postId" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="状态">
           <el-switch v-model="formData.status" :active-value="1" :inactive-value="0" />
         </el-form-item>
@@ -105,6 +117,7 @@ import { useAuthStore } from '@/stores/auth'
 import { getUserPage, createUser, updateUser, deleteUser, assignRoles, resetPassword } from '@/api/user'
 import { getRoleList } from '@/api/role'
 import { getDeptTree } from '@/api/dept'
+import { listPosts } from '@/api/post'
 
 const authStore = useAuthStore()
 const loading = ref(false)
@@ -115,9 +128,21 @@ const queryForm = ref({ current: 1, size: 10, name: '' })
 const dialogVisible = ref(false)
 const isEdit = ref(false)
 const submitting = ref(false)
-const formData = ref({ userId: null, username: '', nickname: '', password: '', deptId: null, status: 1 })
+const formData = ref({ userId: null, username: '', nickname: '', password: '', deptId: null, status: 1, postIds: [] })
 const deptTree = ref([])
 let deptTreeLoaded = false
+
+const allPosts = ref([])
+let postsLoaded = false
+async function loadPosts() {
+  if (postsLoaded) return
+  try {
+    const res = await listPosts()
+    // 仅启用岗位可选（后端 assignPosts 同样拒绝禁用岗位）
+    allPosts.value = (res.data || []).filter(p => p.status === 1)
+    postsLoaded = true
+  } catch (e) {}
+}
 
 async function loadDeptTree() {
   if (deptTreeLoaded) return
@@ -154,14 +179,16 @@ function resetQuery() {
 
 function openDialog(row) {
   loadDeptTree()
+  loadPosts()
   isEdit.value = !!row
   if (row) {
     formData.value = {
       userId: row.userId, username: row.username, nickname: row.nickname,
-      password: null, deptId: row.deptId ?? null, status: row.status ?? 1
+      password: null, deptId: row.deptId ?? null, status: row.status ?? 1,
+      postIds: (row.postIds || []).slice()
     }
   } else {
-    formData.value = { userId: null, username: '', nickname: '', password: '', deptId: null, status: 1 }
+    formData.value = { userId: null, username: '', nickname: '', password: '', deptId: null, status: 1, postIds: [] }
   }
   dialogVisible.value = true
 }

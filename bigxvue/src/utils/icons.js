@@ -42,7 +42,9 @@ import {
   ArrowDown,
   Fold,
   Expand,
-  Calendar
+  Calendar,
+  Suitcase,
+  Memo
 } from '@element-plus/icons-vue'
 
 export const iconMap = {
@@ -50,6 +52,8 @@ export const iconMap = {
   Goods,
   Tickets,
   Calendar,
+  Suitcase,
+  Memo,
   Document,
   User,
   UserFilled,

@@ -82,6 +82,12 @@ const routes = [
         meta: { title: '部门管理', icon: 'OfficeBuilding', group: '系统管理', permission: 'auth:dept:list' }
       },
       {
+        path: 'auth/post',
+        name: 'AuthPost',
+        component: () => import('@/views/auth/PostList.vue'),
+        meta: { title: '岗位管理', icon: 'Suitcase', group: '系统管理', permission: 'auth:post:list' }
+      },
+      {
         path: 'auth/online',
         name: 'AuthOnline',
         component: () => import('@/views/auth/OnlineList.vue'),
@@ -92,6 +98,12 @@ const routes = [
         name: 'AuthLoginLog',
         component: () => import('@/views/auth/LoginLog.vue'),
         meta: { title: '登录日志', icon: 'DocumentChecked', group: '系统管理', permission: 'auth:loginlog:list' }
+      },
+      {
+        path: 'auth/oplog',
+        name: 'AuthOpLog',
+        component: () => import('@/views/auth/OpLogList.vue'),
+        meta: { title: '操作日志', icon: 'Memo', group: '系统管理', permission: 'auth:oplog:list' }
       },
       {
         path: 'auth/dict',
