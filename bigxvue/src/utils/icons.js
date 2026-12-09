@@ -44,7 +44,8 @@ import {
   Expand,
   Calendar,
   Suitcase,
-  Memo
+  Memo,
+  Upload
 } from '@element-plus/icons-vue'
 
 export const iconMap = {
@@ -54,6 +55,7 @@ export const iconMap = {
   Calendar,
   Suitcase,
   Memo,
+  Upload,
   Document,
   User,
   UserFilled,

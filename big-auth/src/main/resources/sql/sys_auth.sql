@@ -735,3 +735,24 @@ SET @post_page_id = (SELECT `id` FROM `sys_menu` WHERE `menu_code` = 'auth-post'
 INSERT IGNORE INTO `sys_role_menu` (`role_code`, `menu_id`)
 VALUES ('admin', @post_page_id);
 -- =========================================================================
+-- 文件上传（2026-12-08）：big-web-common 分片上传端点（/file/**）权限码与菜单。
+-- 建表脚本见 big-web-common/src/main/resources/sql/file_upload.sql。
+-- 权限二分：list（查询/下载）+ create（上传/删除），admin 双轨绑定。
+-- =========================================================================
+INSERT IGNORE INTO `sys_permission` (`perm_code`, `perm_name`, `resource_type`, `module`, `parent_id`, `sort`, `status`)
+VALUES
+('file:upload:list',   '文件查看与下载', 1, 'file', 0, 37, 1),
+('file:upload:create', '文件上传与删除', 1, 'file', 0, 38, 1);
+
+INSERT IGNORE INTO `sys_role_permission` (`role_code`, `perm_code`)
+SELECT 'admin', `perm_code` FROM `sys_permission` WHERE `perm_code` LIKE 'file:upload%';
+
+INSERT IGNORE INTO `sys_menu`
+    (`parent_id`, `menu_name`, `menu_code`, `path`, `component`, `icon`, `menu_type`, `sort`, `visible`, `status`, `perms`)
+VALUES
+    (1, '文件上传', 'auth-file-upload', '/auth/file-upload', 'auth/FileUpload', 'Upload', 2, 74, 1, 1, 'file:upload:list');
+
+SET @file_page_id = (SELECT `id` FROM `sys_menu` WHERE `menu_code` = 'auth-file-upload' LIMIT 1);
+INSERT IGNORE INTO `sys_role_menu` (`role_code`, `menu_id`)
+VALUES ('admin', @file_page_id);
+-- =========================================================================

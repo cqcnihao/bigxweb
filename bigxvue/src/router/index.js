@@ -117,6 +117,12 @@ const routes = [
         component: () => import('@/views/auth/CalendarList.vue'),
         meta: { title: '日历与节假日', icon: 'Calendar', group: '系统管理', permission: 'auth:calendar:list' }
       },
+      {
+        path: 'auth/file-upload',
+        name: 'AuthFileUpload',
+        component: () => import('@/views/auth/FileUpload.vue'),
+        meta: { title: '文件上传', icon: 'Upload', group: '系统管理', permission: 'file:upload:list' }
+      },
 
       {
         path: 'flow/definition',

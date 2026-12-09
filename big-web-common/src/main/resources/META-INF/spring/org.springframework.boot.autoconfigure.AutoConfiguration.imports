@@ -4,6 +4,7 @@ com.cqcnihao.bigx.web.common.config.CorsConfig
 com.cqcnihao.bigx.web.common.config.WebMvcConfig
 com.cqcnihao.bigx.web.common.config.CookieConfig
 com.cqcnihao.bigx.web.common.config.FileUploadConfig
+com.cqcnihao.bigx.web.common.config.FileUploadAutoConfiguration
 com.cqcnihao.bigx.web.common.config.Knife4jConfig
 com.cqcnihao.bigx.web.common.config.GatewayValidationProperties
 com.cqcnihao.bigx.web.common.config.UnifiedErrorControllerConfig
