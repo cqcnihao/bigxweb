@@ -81,7 +81,12 @@ logging:
     com.cqcnihao.bigx.web.common.service: INFO
     p6spy: INFO
   pattern:
-    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} [%X{traceId}] - %msg%n"
+    # Hera/集中日志平台结构化字段：traceId 链路串联，businessType 服务维度，env 环境维度
+    # 与 TraceIdInterceptor 写入的 MDC key 保持一致（小写）
+    # %X{key:-default}：请求线程有 MDC 用 MDC；启动/定时等无 MDC 线程回退到 Spring 属性，
+    # 使启动日志也带服务名/环境。占位符由 WebCommonDefaultsPostProcessor 在注入时解析
+    # （YamlPropertiesFactoryBean 自身不做占位符解析，直接给 logback 会导致 pattern 结构被破坏）。
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{businessType:-${spring.application.name:unknown}}] [%X{env:-${spring.profiles.active:dev}}] [%X{traceId}] %logger{36} - %msg%n"
 
 # Sa-Token 统一配置（所有业务模块与 big-auth 保持一致）
 sa-token:

@@ -160,7 +160,7 @@ public class OperationLogAspect {
             }
         }
         if (traceId == null || traceId.isEmpty()) {
-            traceId = MDC.get("TraceId");
+            traceId = MDC.get("traceId");
         }
         entity.setTraceId(traceId);
     }

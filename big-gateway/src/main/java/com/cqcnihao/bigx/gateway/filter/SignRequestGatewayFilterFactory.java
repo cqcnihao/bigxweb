@@ -61,7 +61,12 @@ public class SignRequestGatewayFilterFactory extends AbstractGatewayFilterFactor
     public GatewayFilter apply(Config config) {
         return (exchange, chain) -> {
             String timestamp = String.valueOf(System.currentTimeMillis());
-            String traceId = GATEWAY_NAME + "-" + UUID.randomUUID();
+            // 复用 TraceIdGlobalFilter 生成的 traceId（order=-200，先于此 filter 执行）；
+            // 兜底：若该属性缺失（如路由未经过全局 filter），再自行生成，保证下游始终有 traceId
+            String existingTraceId = (String) exchange.getAttributes().get(TraceIdGlobalFilter.TRACE_ID_ATTR);
+            final String traceId = (existingTraceId == null || existingTraceId.isBlank())
+                    ? GATEWAY_NAME + "-" + UUID.randomUUID()
+                    : existingTraceId;
             // 此处拿到的 path 已被前面的 StripPrefix 改写，与下游 request.getRequestURI() 一致
             String path = exchange.getRequest().getURI().getPath();
             String method = exchange.getRequest().getMethod().name();
