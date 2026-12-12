@@ -1,0 +1,112 @@
+server:
+  port: ${SERVER_PORT:8084}
+  shutdown: graceful
+
+spring:
+  application:
+    name: big-ai
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  # big-ai 无数据库：big-web-common 传递带入 jdbc/druid，Boot 会自动建数据源并因缺 url 失败。
+  # 原生 DataSourceAutoConfiguration 由 web-common 自定义数据源模块接管（有库模块才配 dynamic.primary），
+  # 本模块不需要数据源，直接排除 JDBC 相关自动配置。
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration
+      - org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration
+      - org.springframework.boot.jdbc.autoconfigure.JdbcRepositoriesAutoConfiguration
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:public}
+        ip: ${NACOS_IP:127.0.0.1}
+        prefer-ip-address: true
+  # Spring AI 2.x：用顶层属性决定自动配置哪个模型。
+  # chat=deepseek：DeepSeek 走原生 starter 自动配置；GLM/Qwen 由 AiModelConfig 手动构建。
+  # 其余模型全设 none：spring-ai-starter-model-openai 会为 image/embedding/audio/moderation
+  # 等逐个自动建 bean，均未配 spring.ai.openai.api-key，启动时会报
+  # "At least one credential source must be specified"。本项目只用 chat，故全部禁用。
+  ai:
+    model:
+      chat: deepseek
+      image: none
+      embedding: none
+      audio:
+        transcription: none
+        speech: none
+      moderation: none
+    deepseek:
+      # 占位默认值仅用于本地启动通过 Assert 校验；真实调用需注入 DEEPSEEK_API_KEY
+      api-key: ${DEEPSEEK_API_KEY:sk-placeholder-deepseek}
+      base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
+      chat:
+        model: ${DEEPSEEK_MODEL:deepseek-chat}
+        options:
+          temperature: ${AI_TEMPERATURE:0.7}
+
+# GLM / Qwen：均提供 OpenAI 兼容接口，base-url 需带 /v1 或厂商公布的兼容路径
+ai:
+  temperature: ${AI_TEMPERATURE:0.7}
+  glm:
+    base-url: ${GLM_BASE_URL:https://open.bigmodel.cn/api/paas/v4}
+    api-key: ${GLM_API_KEY:sk-placeholder-glm}
+    model: ${GLM_MODEL:glm-4-flash}
+  qwen:
+    base-url: ${QWEN_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
+    api-key: ${QWEN_API_KEY:sk-placeholder-qwen}
+    model: ${QWEN_MODEL:qwen-plus}
+
+# big-ai 无数据库：关闭依赖 Mapper/数据源的自动配置，否则启动时 Mapper bean 无法创建
+audit:
+  log:
+    enabled: false
+# 文件上传服务同理由 server-enabled 控制（默认 false，此处显式声明）
+file:
+  upload:
+    server-enabled: false
+
+sa-token:
+  token-name: Authorization
+  timeout: 2592000
+  active-timeout: 7200
+  is-concurrent: true
+  is-share: false
+  token-style: uuid
+  is-log: false
+  is-read-cookie: false
+  is-read-body: false
+  is-read-header: true
+
+gateway:
+  validation:
+    secret: ${GATEWAY_VALIDATION_SECRET:dev-gateway-secret-do-not-use-in-prod}
+
+big:
+  web:
+    cors-enabled: false
+  encrypt:
+    enabled: ${BIG_ENCRYPT_ENABLED:true}
+    interceptor-enabled: true
+    replay-check: ${BIG_ENCRYPT_REPLAY_CHECK:true}
+    sign-response: ${SM2_SIGN_RESPONSE:true}
+    sm4:
+      default-key-id: ${SM4_DEFAULT_KEY_ID:v1}
+      keys:
+        v1: ${SM4_KEY_V1:LbbeIg78B/N+648M/bRvew==}
+    sm2:
+      verify-signature: ${SM2_VERIFY_SIGN:true}
+      client-key-enabled: ${SM2_CLIENT_KEY_ENABLED:true}
+      client-key-ttl-seconds: ${SM2_CLIENT_KEY_TTL:86400}
+      public-key: '${SM2_PUBLIC_KEY:MFkwEwYHKoZIzj0CAQYIKoEcz1UBgi0DQgAEGKIq1EqAQ5hE7PafJzqO92LiDzEYD9lAQ4JA0wgZ+jvsPa+jUNug7JP9InPkN7aOSDKy4F1wxglmm3k/ehoRyw==}'
+      private-key: '${SM2_PRIVATE_KEY:MIGTAgEAMBMGByqGSM49AgEGCCqBHM9VAYItBHkwdwIBAQQglEQ0TosYMTeLirfDIfeTwgehdBrAchz/jebTeFYpI9KgCgYIKoEcz1UBgi2hRANCAAQYoirUSoBDmETs9p8nOo73YuIPMRgP2UBDgkDTCBn6O+w9r6NQ26Dsk/0ic+Q3to5IMrLgXXDGCWabeT96GhHL}'
+    sm3:
+      mac-key: ${SM3_MAC_KEY:}
+
+logging:
+  level:
+    com.cqcnihao.bigx.ai: ${LOG_LEVEL_APP:INFO}
+    org.springframework.ai: INFO

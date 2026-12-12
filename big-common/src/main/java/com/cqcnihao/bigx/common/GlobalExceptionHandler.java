@@ -1,11 +1,14 @@
 package com.cqcnihao.bigx.common;
 
 import com.cqcnihao.bigx.core.exception.BusinessException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.MediaType;
 import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -15,6 +18,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import jakarta.validation.ConstraintViolationException;
+import java.io.IOException;
+import java.io.PrintWriter;
 import java.sql.SQLException;
 import java.util.stream.Collectors;
 
@@ -134,11 +139,20 @@ public class GlobalExceptionHandler {
     /**
      * 运行时异常
      * 处理未预期的运行时错误
+     *
+     * <p>SSE 特殊处理：当响应 Content-Type 已被设为 {@code text/event-stream} 时，
+     * 不能返回 JSON {@link Result} 对象——Spring 的 {@code MappingJackson2HttpMessageConverter}
+     * 不匹配该 Content-Type，会抛 {@code HttpMessageNotWritableException}。
+     * 改为直接往 OutputStream 写一条 SSE 格式的错误事件，保持流的语义一致。</p>
      */
     @ExceptionHandler(RuntimeException.class)
-    public Result<Void> handleRuntimeException(RuntimeException e) {
+    public Object handleRuntimeException(RuntimeException e,
+                                         HttpServletRequest request,
+                                         HttpServletResponse response) {
         log.error("运行时异常: {}", e.getMessage(), e);
-        // 异常明细可能泄露 SQL / 内部路径等信息，仅记录日志，不回传客户端
+        if (isSseRequest(request)) {
+            return writeSseError(response, ResultCode.INTERNAL_SERVER_ERROR.getCode(), "服务器内部错误");
+        }
         return Result.error(ResultCode.INTERNAL_SERVER_ERROR.getCode(), "服务器内部错误");
     }
 
@@ -147,9 +161,43 @@ public class GlobalExceptionHandler {
      * 兜底处理所有未捕获的异常
      */
     @ExceptionHandler(Exception.class)
-    public Result<Void> handleException(Exception e) {
+    public Object handleException(Exception e,
+                                  HttpServletRequest request,
+                                  HttpServletResponse response) {
         log.error("系统异常: {} - {}", e.getClass().getName(), e.getMessage(), e);
+        if (isSseRequest(request)) {
+            return writeSseError(response, ResultCode.INTERNAL_SERVER_ERROR.getCode(), "系统繁忙，请稍后再试");
+        }
         return Result.error(ResultCode.INTERNAL_SERVER_ERROR.getCode(), "系统繁忙，请稍后再试");
+    }
+
+    /**
+     * 判断当前请求是否为 SSE（Server-Sent Events）流式输出场景。
+     * 判定依据：响应的 Content-Type 已被 Controller/Filter 设为 text/event-stream。
+     */
+    private static boolean isSseRequest(HttpServletRequest request) {
+        return MediaType.TEXT_EVENT_STREAM_VALUE.equals(request.getAttribute("org.springframework.web.servlet.HandlerMapping.producibleMediaTypes"))
+                || MediaType.TEXT_EVENT_STREAM_VALUE.equals(
+                        request.getHeader("Accept"))
+                || Boolean.TRUE.equals(request.getAttribute("isSse"));
+    }
+
+    /**
+     * 直接向响应写入一条 SSE 格式的错误事件。
+     * 不走 Spring MessageConverter，绕过 Content-Type 不匹配问题。
+     */
+    private static org.springframework.http.ResponseEntity<Void> writeSseError(
+            HttpServletResponse response, String code, String message) {
+        try {
+            response.setStatus(HttpServletResponse.SC_OK);
+            response.setContentType(MediaType.TEXT_EVENT_STREAM_VALUE);
+            response.setCharacterEncoding("UTF-8");
+            PrintWriter writer = response.getWriter();
+            writer.write("data: [模型调用失败] code=" + code + " msg=" + message + "\n\n");
+            writer.flush();
+        } catch (IOException ignored) {
+        }
+        return org.springframework.http.ResponseEntity.ok().build();
     }
 
     // ==================== Sa-Token 认证异常处理 ====================

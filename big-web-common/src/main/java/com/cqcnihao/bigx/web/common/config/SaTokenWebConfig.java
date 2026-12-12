@@ -3,6 +3,9 @@ package com.cqcnihao.bigx.web.common.config;
 import cn.dev33.satoken.interceptor.SaInterceptor;
 import cn.dev33.satoken.router.SaRouter;
 import cn.dev33.satoken.stp.StpUtil;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -20,6 +23,13 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  *   <li>全局登录兜底：白名单外所有路由必须已登录（NotLoginException → 全局异常处理器 401）</li>
  * </ol>
  * 异常响应由 GlobalExceptionHandler 统一转换（401 未登录 / 403 无权限）。
+ *
+ * <p><b>SSE async dispatch 修复</b>：当 Controller 返回 {@code Flux<String>} 实现 SSE 时，
+ * Tomcat 会在流结束（正常或异常）后做一次 {@code DispatcherType.ASYNC} 内部 dispatch
+ * 来收尾。此时 Sa-Token 的 ThreadLocal 上下文尚未初始化，直接调用 {@code SaHolder.getStorage}
+ * 会抛 {@code SaTokenContextException}。
+ * <p>继承 SaInterceptor 覆盖 {@code preHandle}，在 ASYNC dispatch 时直接放行——
+ * 初始请求已经通过注解 + 路由检查双重验证过登录，不需要重复检查。
  */
 @Configuration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
@@ -40,6 +50,14 @@ public class SaTokenWebConfig implements WebMvcConfigurer {
                 SaRouter.match("/**")
                         .notMatch(LOGIN_EXCLUDES)
                         .check(r -> StpUtil.checkLogin())
-        )).addPathPatterns("/**");
+        ) {
+            @Override
+            public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+                if (request.getDispatcherType() == DispatcherType.ASYNC) {
+                    return true;
+                }
+                return super.preHandle(request, response, handler);
+            }
+        }).addPathPatterns("/**");
     }
 }

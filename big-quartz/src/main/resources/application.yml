@@ -89,10 +89,16 @@ sa-token:
 gateway:
   validation:
     secret: ${GATEWAY_VALIDATION_SECRET:dev-gateway-secret-do-not-use-in-prod}
+    # 内部服务调用声明值：与 big-auth 的 gateway.validation.internal-header-value 保持一致，
+    # MaintenanceTaskBean 探活请求携带 X-Internal-Service-Call: <值> 通过网关校验
+    internal-header-value: ${INTERNAL_SERVICE_SECRET:dev-internal-service-secret}
 
 big:
   web:
     cors-enabled: false
+  maintenance:
+    # MaintenanceTaskBean 服务间调用基址（探活 /auth/calendar/check，双端豁免见 big-auth 配置）
+    auth-base-url: ${AUTH_BASE_URL:http://127.0.0.1:8081}
   license:
     enabled: ${BIG_LICENSE_ENABLED:false}
     subject: ${BIG_LICENSE_SUBJECT:bigx}

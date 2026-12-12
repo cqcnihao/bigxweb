@@ -4,8 +4,8 @@
   输出文件: D:\bigxweb\schema_dump.txt
 ============================================================
   数据库: cqc_db
-  表数量: 37
-  表列表: [big_vault_audit_log, big_vault_policy, big_vault_rotation_record, big_vault_rotation_rule, netty_chat_message, operation_log, qrtz_blob_triggers, qrtz_calendars, qrtz_cron_triggers, qrtz_fired_triggers, qrtz_job_details, qrtz_locks, qrtz_paused_trigger_grps, qrtz_scheduler_state, qrtz_simple_triggers, qrtz_simprop_triggers, qrtz_triggers, scheduled_execution_logs, scheduled_tasks, sys_calendar_day, sys_dept, sys_dept_role, sys_dict_data, sys_dict_data_lang, sys_dict_type, sys_holiday, sys_login_log, sys_menu, sys_permission, sys_post, sys_role, sys_role_menu, sys_role_permission, sys_tenant, sys_user, sys_user_post, sys_user_role]
+  表数量: 39
+  表列表: [big_vault_audit_log, big_vault_policy, big_vault_rotation_record, big_vault_rotation_rule, file_upload_chunk, file_upload_task, netty_chat_message, operation_log, qrtz_blob_triggers, qrtz_calendars, qrtz_cron_triggers, qrtz_fired_triggers, qrtz_job_details, qrtz_locks, qrtz_paused_trigger_grps, qrtz_scheduler_state, qrtz_simple_triggers, qrtz_simprop_triggers, qrtz_triggers, scheduled_execution_logs, scheduled_tasks, sys_calendar_day, sys_dept, sys_dept_role, sys_dict_data, sys_dict_data_lang, sys_dict_type, sys_holiday, sys_login_log, sys_menu, sys_permission, sys_post, sys_role, sys_role_menu, sys_role_permission, sys_tenant, sys_user, sys_user_post, sys_user_role]
 
 ------------------------------------------------------------
   TABLE: big_vault_audit_log
@@ -210,6 +210,97 @@
     1    idx_next                     N      next_rotation_time  
 
 ------------------------------------------------------------
+  TABLE: file_upload_chunk
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `file_upload_chunk` (
+      `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+      `upload_id` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '上传批次号',
+      `chunk_index` int NOT NULL COMMENT '分片序号（0-based）',
+      `chunk_size` bigint NOT NULL COMMENT '分片字节数',
+      `chunk_md5` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '分片MD5',
+      `chunk_path` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '分片临时文件路径',
+      `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+      `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0-正常 1-已删除',
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `uk_upload_chunk` (`upload_id`,`chunk_index`),
+      KEY `idx_upload_id` (`upload_id`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='文件上传分片记录'
+
+  [COLUMNS]
+    Field              sssss
+    id                 sssss
+    upload_id          sssss
+    chunk_index        sssss
+    chunk_size         sssss
+    chunk_md5          sssss
+    chunk_path         sssss
+    create_time        sssss
+    deleted            sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    uk_upload_chunk              Y      upload_id           
+    2    uk_upload_chunk              Y      chunk_index         
+    1    idx_upload_id                N      upload_id           
+
+------------------------------------------------------------
+  TABLE: file_upload_task
+------------------------------------------------------------
+  [DDL]
+    CREATE TABLE `file_upload_task` (
+      `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+      `upload_id` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '上传批次号（服务端UUID）',
+      `file_name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '清洗后的文件名',
+      `file_size` bigint NOT NULL COMMENT '文件总字节数',
+      `chunk_size` int NOT NULL COMMENT '每片字节数',
+      `total_chunks` int NOT NULL COMMENT '总分片数',
+      `uploaded_chunks` int NOT NULL DEFAULT '0' COMMENT '已上传分片数',
+      `file_md5` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '整文件MD5（秒传/续传依据）',
+      `storage_path` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '合并后文件磁盘路径',
+      `access_url` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '静态访问URL',
+      `status` tinyint NOT NULL DEFAULT '0' COMMENT '0-上传中 1-合并中 2-完成 3-失败',
+      `create_by` bigint DEFAULT NULL COMMENT '上传用户ID',
+      `create_by_name` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '上传用户名',
+      `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+      `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+      `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0-正常 1-已删除',
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `uk_upload_id` (`upload_id`),
+      KEY `idx_md5_status` (`file_md5`,`status`,`deleted`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='文件上传任务（分片/断点续传）'
+
+  [COLUMNS]
+    Field                                          sssss
+    id                                             sssss
+    upload_id                                      sssss
+    file_name                                      sssss
+    file_size                                      sssss
+    chunk_size                                     sssss
+    total_chunks                                   sssss
+    uploaded_chunks                                sssss
+    file_md5                                       sssss
+    storage_path                                   sssss
+    access_url                                     sssss
+    status                                         sssss
+    create_by                                      sssss
+    create_by_name                                 sssss
+    create_time                                    sssss
+    update_time                                    sssss
+    deleted                                        sssss
+
+  [INDEXES]
+    Seq  Key_name                     Uniq   Column              
+    --------------------------------------------------------------
+    1    PRIMARY                      Y      id                  
+    1    uk_upload_id                 Y      upload_id           
+    1    idx_md5_status               N      file_md5            
+    2    idx_md5_status               N      status              
+    3    idx_md5_status               N      deleted             
+
+------------------------------------------------------------
   TABLE: netty_chat_message
 ------------------------------------------------------------
   [DDL]
@@ -279,7 +370,7 @@
       KEY `idx_create_time` (`create_time`),
       KEY `idx_module` (`module`),
       KEY `idx_trace_id` (`trace_id`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=1095 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='操作日志审计表'
+    ) ENGINE=InnoDB AUTO_INCREMENT=1179 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='操作日志审计表'
 
   [COLUMNS]
     Field            sssss
@@ -769,7 +860,7 @@
       KEY `idx_task_id` (`task_id`),
       KEY `idx_start_time` (`start_time`),
       KEY `idx_status` (`status`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=31682 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='定时任务执行日志'
+    ) ENGINE=InnoDB AUTO_INCREMENT=32197 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='定时任务执行日志'
 
   [COLUMNS]
     Field              sssss
@@ -817,7 +908,7 @@
       PRIMARY KEY (`id`),
       UNIQUE KEY `uk_job_name_group` (`job_name`,`job_group`),
       KEY `idx_status` (`status`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='定时任务注册表'
+    ) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='定时任务注册表'
 
   [COLUMNS]
     Field                                          sssss
@@ -863,7 +954,7 @@
       PRIMARY KEY (`id`),
       UNIQUE KEY `uk_region_date` (`region`,`calendar_date`),
       KEY `idx_year_month` (`region`,`year`,`month`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=24977 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统日历日明细表'
+    ) ENGINE=InnoDB AUTO_INCREMENT=31547 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统日历日明细表'
 
   [COLUMNS]
     Field                                          sssss
@@ -1093,7 +1184,7 @@
       `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       PRIMARY KEY (`id`),
       KEY `idx_region_year` (`region`,`year`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=158 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='节假日定义表'
+    ) ENGINE=InnoDB AUTO_INCREMENT=212 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='节假日定义表'
 
   [COLUMNS]
     Field                                          sssss
@@ -1132,7 +1223,7 @@
       `user_agent` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '浏览器UA',
       `login_time` datetime DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY (`id`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=405 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='登录审计日志'
+    ) ENGINE=InnoDB AUTO_INCREMENT=406 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='登录审计日志'
 
   [COLUMNS]
     Field              sssss
@@ -1172,7 +1263,7 @@
       `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       PRIMARY KEY (`id`),
       UNIQUE KEY `menu_code` (`menu_code`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=487 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统菜单表'
+    ) ENGINE=InnoDB AUTO_INCREMENT=493 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统菜单表'
 
   [COLUMNS]
     Field                                          sssss
@@ -1213,7 +1304,7 @@
       `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY (`id`),
       UNIQUE KEY `perm_code` (`perm_code`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=6208 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统权限表'
+    ) ENGINE=InnoDB AUTO_INCREMENT=6341 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统权限表'
 
   [COLUMNS]
     Field              sssss
@@ -1248,7 +1339,7 @@
       `update_time` datetime DEFAULT NULL,
       PRIMARY KEY (`id`),
       UNIQUE KEY `uk_post_code` (`post_code`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=13 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='岗位表'
+    ) ENGINE=InnoDB AUTO_INCREMENT=14 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='岗位表'
 
   [COLUMNS]
     Field           sssss
@@ -1313,7 +1404,7 @@
       `menu_id` bigint NOT NULL,
       PRIMARY KEY (`id`),
       UNIQUE KEY `uk_role_menu` (`role_code`,`menu_id`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=1268 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='角色菜单中间表'
+    ) ENGINE=InnoDB AUTO_INCREMENT=1274 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='角色菜单中间表'
 
   [COLUMNS]
     Field           sssss
@@ -1338,7 +1429,7 @@
       `perm_code` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL,
       PRIMARY KEY (`id`),
       UNIQUE KEY `uk_role_perm` (`role_code`,`perm_code`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=2734 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='角色权限中间表'
+    ) ENGINE=InnoDB AUTO_INCREMENT=2832 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='角色权限中间表'
 
   [COLUMNS]
     Field           sssss
@@ -1476,7 +1567,7 @@
       `role_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
       PRIMARY KEY (`id`),
       UNIQUE KEY `uk_user_role` (`user_id`,`role_code`)
-    ) ENGINE=InnoDB AUTO_INCREMENT=78 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户角色中间表'
+    ) ENGINE=InnoDB AUTO_INCREMENT=79 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户角色中间表'
 
   [COLUMNS]
     Field           sssss
@@ -1492,5 +1583,5 @@
     2    uk_user_role                 Y      role_code           
 
 ============================================================
-  DONE. 共 37 张表
+  DONE. 共 39 张表
 ============================================================

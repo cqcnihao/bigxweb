@@ -27,6 +27,12 @@ const routes = [
         meta: { title: '个人信息', icon: 'User' }
       },
       {
+        path: 'ai/chat',
+        name: 'AiChat',
+        component: () => import('@/views/AiChat.vue'),
+        meta: { title: 'AI 对话', icon: 'MagicStick', group: '业务管理' }
+      },
+      {
         path: 'product',
         name: 'Product',
         component: () => import('@/views/ProductList.vue'),

@@ -36,7 +36,7 @@ export default defineConfig(({ mode }) => {
       open: true,
       // F5：原 5 个重复代理条目改为数组循环生成
       proxy: Object.fromEntries(
-        ['/auth', '/crypto', '/api', '/quartz', '/flow'].map(prefix => [
+        ['/auth', '/crypto', '/api', '/quartz', '/flow', '/ai'].map(prefix => [
           prefix,
           {
             target: env.VITE_GATEWAY_URL || 'https://localhost:8443',

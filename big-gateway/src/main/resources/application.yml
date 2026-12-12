@@ -67,6 +67,15 @@ spring:
                 - StripPrefix=0
                 - SignRequest
 
+            # AI 对话服务（Spring AI / DeepSeek / GLM / Qwen）
+            - id: big-ai
+              uri: lb://big-ai
+              predicates:
+                - Path=/ai/**
+              filters:
+                - StripPrefix=0
+                - SignRequest
+
             - id: big-flow
               uri: lb://big-flow
               predicates:
