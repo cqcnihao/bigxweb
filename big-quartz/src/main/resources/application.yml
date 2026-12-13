@@ -65,6 +65,26 @@ spring:
       org.quartz.threadPool.threadCount: 10
       org.quartz.threadPool.threadPriority: 5
 
+# db-scheduler：轻量持久化调度器，与 Quartz 并存（各自独立表）
+# 注意：必须顶层前缀 db-scheduler.*，不能放在 spring 下，否则 starter 读不到配置项
+db-scheduler:
+  enabled: ${DB_SCHEDULER_ENABLED:true}
+  # 关键：默认 scheduled_tasks 与 Quartz 业务表冲突，改为独立表名
+  table-name: db_scheduler_tasks
+  polling-interval: 10s
+  threads: 5
+  heartbeat-interval: 5m
+  missed-heartbeats-limit: 6
+  long-running-executions-logging-threshold: 8h
+  immediate-execution-enabled: false
+  scheduler-name: bigx-db-scheduler
+  priority-enabled: false
+  delay-startup-until-context-ready: false
+  polling-strategy: fetch
+  polling-strategy-lower-limit-fraction-of-threads: 0.5
+  polling-strategy-upper-limit-fraction-of-threads: 3.0
+  shutdown-max-wait: 30m
+
 mybatis-plus:
   mapper-locations: classpath*:mapper/**/*.xml
   type-aliases-package: com.cqcnihao.bigx.quartz.entity
@@ -135,6 +155,7 @@ logging:
     # Mapper 交给 p6spy 统一输出 SQL，避免 Preparing/Parameters 双重打印
     com.cqcnihao.bigx.quartz.mapper: INFO
     org.quartz: INFO
+    com.github.kagkarlsson: INFO
     com.baomidou.mybatisplus: INFO
     p6spy: INFO
 
