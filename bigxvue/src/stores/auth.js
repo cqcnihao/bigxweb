@@ -2,6 +2,18 @@
 import { login, logout, getCurrentUser } from '@/api/auth'
 import { STORAGE_KEY_TOKEN, STORAGE_KEY_USER_INFO, STORAGE_KEY_TOKEN_EXPIRE_AT } from '@/constants'
 
+// db-scheduler-ui 是浏览器原生 SPA，其 /db-scheduler-api/** 请求不携带 Authorization 头，
+// 登录态通过同域 Cookie 传递（网关 SaTokenAuthGlobalFilter 做 Cookie 兜底校验）。
+const DB_SCHED_TOKEN_COOKIE = 'DB_SCHED_TOKEN'
+
+function syncDbSchedulerCookie(token) {
+  if (token) {
+    document.cookie = `${DB_SCHED_TOKEN_COOKIE}=${encodeURIComponent(token)}; path=/; SameSite=Lax`
+  } else {
+    document.cookie = `${DB_SCHED_TOKEN_COOKIE}=; path=/; Max-Age=0; SameSite=Lax`
+  }
+}
+
 // F10：JSON.parse 容错，脏数据（非 JSON）直接清除而不是阻断启动
 function readStoredUserInfo() {
   try {
@@ -28,6 +40,8 @@ function readStoredToken() {
     clearStoredAuth()
     return ''
   }
+  // 刷新后恢复 token 时同步 Cookie，保证 db-scheduler 管理台仍可访问
+  syncDbSchedulerCookie(token)
   return token
 }
 
@@ -84,6 +98,8 @@ export const useAuthStore = defineStore('auth', {
       localStorage.setItem(STORAGE_KEY_TOKEN, data.token)
       localStorage.setItem(STORAGE_KEY_USER_INFO, JSON.stringify(this.userInfo))
       persistTokenExpire(data.tokenTimeout)
+      // 同步同域 Cookie，供 db-scheduler 管理台（浏览器原生 SPA）通过网关鉴权
+      syncDbSchedulerCookie(data.token)
       return data
     },
     async logoutAction() {
@@ -119,6 +135,7 @@ export const useAuthStore = defineStore('auth', {
       this.roles = []
       this.permissions = []
       clearStoredAuth()
+      syncDbSchedulerCookie('')
     }
   }
 })

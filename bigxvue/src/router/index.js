@@ -270,6 +270,13 @@ const routes = [
         name: 'QuartzLog',
         component: () => import('@/views/quartz/ExecutionLog.vue'),
         meta: { title: '执行日志', icon: 'DocumentChecked', group: '调度中心', permission: 'quartz:log:list' }
+      },
+      {
+        path: 'quartz/db-scheduler',
+        name: 'DbSchedulerPanel',
+        component: () => import('@/views/quartz/DbScheduler.vue'),
+        // 与「执行日志」共用同一权限码，获得 quartz:log:list 即可访问面板
+        meta: { title: '调度器面板', icon: 'Monitor', group: '调度中心', permission: 'quartz:log:list' }
       }
     ]
   },

@@ -85,6 +85,20 @@ db-scheduler:
   polling-strategy-upper-limit-fraction-of-threads: 3.0
   shutdown-max-wait: 30m
 
+# db-scheduler-ui：内置管理界面，访问 /db-scheduler
+db-scheduler-ui:
+  enabled: ${DB_SCHEDULER_UI_ENABLED:true}
+  # 开启历史：UI 展示历史记录
+  history: true
+  log-limit: 1000
+  read-only: false
+  task-data: true
+  # 5.0.0 内置日志写入器（LogSchedulerListener），单独开关，默认 false
+  log:
+    enabled: true
+    # 与 Quartz 的 scheduled_execution_logs 隔离（默认表名会撞）
+    table-name: db_scheduler_execution_logs
+
 mybatis-plus:
   mapper-locations: classpath*:mapper/**/*.xml
   type-aliases-package: com.cqcnihao.bigx.quartz.entity
@@ -112,8 +126,41 @@ gateway:
     # 内部服务调用声明值：与 big-auth 的 gateway.validation.internal-header-value 保持一致，
     # MaintenanceTaskBean 探活请求携带 X-Internal-Service-Call: <值> 通过网关校验
     internal-header-value: ${INTERNAL_SERVICE_SECRET:dev-internal-service-secret}
+    # db-scheduler-ui 自带前端不携带网关注入头，排除其页面与 API 路径。
+    # 注意：yml 覆盖会替换 properties 里的默认清单，这里显式保留默认项。
+    exclude-paths:
+      - /swagger-resources/**
+      - /v3/api-docs/**
+      - /swagger-ui/**
+      - /doc.html
+      - /webjars/**
+      - /db-scheduler/**
+      - /db-scheduler-api/**
+    login-exclude-paths:
+      - /auth/login
+      - /auth/captcha
+      - /auth/public-key
+      - /crypto/sm2/public-key
+      - /crypto/sm2/client-key
+      - /auth/captcha/get
+      - /auth/captcha/check
+      - /actuator/health
+      - /error
+      - /favicon.ico
+      - /swagger-resources/**
+      - /v3/api-docs/**
+      - /swagger-ui/**
+      - /doc.html
+      - /webjars/**
+      - /db-scheduler/**
+      - /db-scheduler-api/**
 
 big:
+  external-resource:
+    # 外来资源白名单：从 sys_external_resource 读取本服务规则（LOGIN/PERM，外来资源一律要求登录）
+    enabled: ${BIG_EXTERNAL_RESOURCE_ENABLED:true}
+    # 刷新间隔（秒），<=0 只在启动时加载一次
+    refresh-seconds: ${BIG_EXTERNAL_RESOURCE_REFRESH_SECONDS:30}
   web:
     cors-enabled: false
   maintenance:

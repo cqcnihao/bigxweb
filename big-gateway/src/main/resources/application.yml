@@ -67,6 +67,16 @@ spring:
                 - StripPrefix=0
                 - SignRequest
 
+            # db-scheduler 管理台：页面与 API 同域，前端 iframe 内嵌 /db-scheduler
+            # 鉴权走 SaTokenAuthGlobalFilter 的 Cookie 兜底（DB_SCHED_TOKEN），需登录后访问
+            - id: big-quartz-db-scheduler
+              uri: lb://big-quartz
+              predicates:
+                - Path=/db-scheduler/**,/db-scheduler-api/**
+              filters:
+                - StripPrefix=0
+                - SignRequest
+
             # AI 对话服务（Spring AI / DeepSeek / GLM / Qwen）
             - id: big-ai
               uri: lb://big-ai

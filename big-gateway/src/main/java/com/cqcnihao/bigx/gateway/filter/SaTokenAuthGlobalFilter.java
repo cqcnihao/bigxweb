@@ -6,6 +6,7 @@ import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
 import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.http.HttpCookie;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpRequest;
@@ -61,6 +62,15 @@ public class SaTokenAuthGlobalFilter implements GlobalFilter, Ordered {
         }
 
         String token = exchange.getRequest().getHeaders().getFirst("Authorization");
+        // db-scheduler-ui 是浏览器原生 SPA，其 /db-scheduler-api/** 请求由浏览器直接发出，
+        // 不携带 axios 注入的 Authorization 头。其页面与 API 同域，登录时前端把 token 同步写入
+        // DB_SCHED_TOKEN Cookie，浏览器自动携带——这里做 Cookie 兜底，保证「走网关 + 需登录」成立。
+        if ((token == null || token.isBlank()) && isDbSchedulerPath(path)) {
+            HttpCookie cookie = exchange.getRequest().getCookies().getFirst("DB_SCHED_TOKEN");
+            if (cookie != null) {
+                token = cookie.getValue();
+            }
+        }
         if (token == null || token.isBlank()) {
             return unauthorized(exchange, "缺少访问令牌");
         }
@@ -74,10 +84,16 @@ public class SaTokenAuthGlobalFilter implements GlobalFilter, Ordered {
                 return unauthorized(exchange, "未登录或登录已过期");
             }
             long userId = Long.parseLong(loginId.toString());
-            // 必须把 mutate 后的 request 重新挂回 exchange，否则下游收不到 X-User-Id；
-            // set 语义覆盖客户端可能伪造的同名头
+            final String authToken = token;
+            // 必须把 mutate 后的 request 重新挂回 exchange，否则下游收不到注入头；
+            // set 语义覆盖客户端可能伪造的同名头。
+            // Authorization 注入：下游 sa-token 只读该头（is-read-cookie=false），
+            // 否则 SPA（仅带 DB_SCHED_TOKEN Cookie）在下游会被判未登录。
             ServerHttpRequest mutatedRequest = exchange.getRequest().mutate()
-                    .headers(headers -> headers.set("X-User-Id", String.valueOf(userId)))
+                    .headers(headers -> {
+                        headers.set("X-User-Id", String.valueOf(userId));
+                        headers.set("Authorization", authToken);
+                    })
                     .build();
             return chain.filter(exchange.mutate().request(mutatedRequest).build());
         } catch (Exception e) {
@@ -91,6 +107,12 @@ public class SaTokenAuthGlobalFilter implements GlobalFilter, Ordered {
             return true;
         }
         return WHITE_PREFIX.stream().anyMatch(path::startsWith);
+    }
+
+    /** db-scheduler-ui 页面与 API 路径族（浏览器原生 SPA，token 走 Cookie） */
+    private boolean isDbSchedulerPath(String path) {
+        return path.equals("/db-scheduler") || path.startsWith("/db-scheduler/")
+                || path.equals("/db-scheduler-api") || path.startsWith("/db-scheduler-api/");
     }
 
     private Mono<Void> unauthorized(ServerWebExchange exchange, String message) {

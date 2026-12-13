@@ -29,7 +29,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Slf4j
 @Tag(name = "定时任务", description = "Quartz 定时任务管理")
-@RestController
+// 显式指定 bean 名，避免与 db-scheduler-ui starter 的 taskController bean 撞名
+@RestController("quartzTaskController")
 @RequestMapping("/quartz/job")
 @RequiredArgsConstructor
 @SaCheckLogin

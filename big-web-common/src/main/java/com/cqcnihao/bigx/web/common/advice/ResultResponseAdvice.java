@@ -35,6 +35,15 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 @Order(Ordered.HIGHEST_PRECEDENCE + 100)
 public class ResultResponseAdvice implements ResponseBodyAdvice<Object> {
 
+    /**
+     * 不参与全局包装的第三方 REST 包前缀。
+     * <p>
+     * db-scheduler-ui 自带前端按<b>原始结构</b>解析其 API（如 tasks/all 期望裸
+     * {@code {numberOfItems, items}}），若被包装成 {@code Result{code,data}} 会导致前端
+     * 读不到 {@code items} 而抛异常、整页空白。其它服务无此包，判断对其零影响。
+     */
+    private static final String[] EXCLUDE_PACKAGE_PREFIXES = {"no.bekk.dbscheduler"};
+
     @Override
     public boolean supports(MethodParameter returnType, Class<? extends HttpMessageConverter<?>> converterType) {
         // 非 JSON 转换器（二进制/流式响应）直接放行，与 SmEncryptResponseBodyAdvice 的豁免策略对齐
@@ -47,6 +56,16 @@ public class ResultResponseAdvice implements ResponseBodyAdvice<Object> {
         // 二进制 body（经 ResponseEntity<byte[]> / Resource 返回）同样放行
         if (byte[].class == type || Resource.class.isAssignableFrom(type)) {
             return false;
+        }
+        // 第三方 UI 组件的 REST 契约保持原样，禁止包装
+        Class<?> declaringClass = returnType.getContainingClass();
+        if (declaringClass != null) {
+            String packageName = declaringClass.getPackageName();
+            for (String prefix : EXCLUDE_PACKAGE_PREFIXES) {
+                if (packageName.startsWith(prefix)) {
+                    return false;
+                }
+            }
         }
         return !IResult.class.isAssignableFrom(type);
     }

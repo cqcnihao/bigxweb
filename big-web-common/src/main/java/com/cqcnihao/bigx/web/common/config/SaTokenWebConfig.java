@@ -1,11 +1,16 @@
 package com.cqcnihao.bigx.web.common.config;
 
+import cn.dev33.satoken.context.SaHolder;
 import cn.dev33.satoken.interceptor.SaInterceptor;
 import cn.dev33.satoken.router.SaRouter;
 import cn.dev33.satoken.stp.StpUtil;
+import com.cqcnihao.bigx.web.common.external.ExternalResourceRegistry;
+import com.cqcnihao.bigx.web.common.external.ExternalResourceRegistry.AuthMode;
+import com.cqcnihao.bigx.web.common.external.ExternalResourceRegistry.Rule;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -37,19 +42,38 @@ public class SaTokenWebConfig implements WebMvcConfigurer {
 
     /** 免登录白名单：登录/注册/验证码/文档/健康探针/静态资源。
      *  actuator 仅放行 health（liveness/readiness 探针必需），env/heapdump 等
-     *  敏感端点一律要求登录——防止直连服务端口探测（高风险#3 修复） */
+     *  敏感端点一律要求登录——防止直连服务端口探测（高风险#3 修复）。
+     *  注意：第三方资源（如 db-scheduler-ui）的路径不在此硬编码，统一由
+     *  {@link ExternalResourceRegistry} 从 sys_external_resource 动态提供。 */
     private static final String[] LOGIN_EXCLUDES = {
             "/auth/login", "/auth/captcha/**",
             "/error", "/actuator/health", "/actuator/health/**",
             "/doc.html", "/v3/api-docs/**", "/webjars/**", "/favicon.ico"
     };
 
+    private final ObjectProvider<ExternalResourceRegistry> externalResourceProvider;
+
+    public SaTokenWebConfig(ObjectProvider<ExternalResourceRegistry> externalResourceProvider) {
+        this.externalResourceProvider = externalResourceProvider;
+    }
+
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        ExternalResourceRegistry externalResource = externalResourceProvider.getIfAvailable();
+
         registry.addInterceptor(new SaInterceptor(handler ->
                 SaRouter.match("/**")
                         .notMatch(LOGIN_EXCLUDES)
-                        .check(r -> StpUtil.checkLogin())
+                        .check(r -> {
+                            // 外来资源一律要求登录；命中 PERM 规则时再校验权限
+                            StpUtil.checkLogin();
+                            if (externalResource != null) {
+                                Rule rule = externalResource.match(SaHolder.getRequest().getRequestPath());
+                                if (rule != null && rule.mode() == AuthMode.PERM) {
+                                    StpUtil.checkPermission(rule.permission());
+                                }
+                            }
+                        })
         ) {
             @Override
             public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {

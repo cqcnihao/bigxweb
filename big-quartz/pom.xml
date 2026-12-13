@@ -68,6 +68,14 @@
             <version>17.0.0</version>
         </dependency>
 
+        <!-- db-scheduler-ui：内置管理界面（/db-scheduler）+ 历史日志；复用同一调度表 -->
+        <!-- 5.0.0 内置 LogSchedulerListener 写历史日志；4.6.0 需额外 db-scheduler-log 依赖 -->
+        <dependency>
+            <groupId>no.bekk.db-scheduler-ui</groupId>
+            <artifactId>db-scheduler-ui-spring-boot-4-starter</artifactId>
+            <version>5.0.0</version>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
