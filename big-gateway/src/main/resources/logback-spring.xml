@@ -6,13 +6,15 @@
 
     <!-- Hera/集中日志平台结构化字段：服务/环境/链路。
          springProperty 从 Spring Environment 读取，供无 MDC 线程（启动阶段）回退使用。
-         网关是 WebFlux，traceId 由 TraceIdGlobalFilter 写入 Reactor Context/MDC。 -->
+         网关是 WebFlux，traceId 由 TraceIdGlobalFilter 写入 Reactor Context/MDC。
+         APP_ENV 回退值统一为 dev，与公共 pattern（${spring.profiles.active:dev}）及各业务模块一致，
+         避免同一环境在 Hera 按 env 检索时被拆成 default/dev 两组。 -->
     <springProperty scope="context" name="APP_NAME" source="spring.application.name" defaultValue="unknown"/>
-    <springProperty scope="context" name="APP_ENV" source="spring.profiles.active" defaultValue="default"/>
+    <springProperty scope="context" name="APP_ENV" source="spring.profiles.active" defaultValue="dev"/>
 
     <!-- %X{key:-default}：请求链路有 MDC 用 MDC；启动等无 MDC 线程回退到 springProperty。
-         traceId 无请求时为空属正常。 -->
-    <property name="LOG_PATTERN" value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{businessType:-${APP_NAME}}] [%X{env:-${APP_ENV}}] [%X{traceId}] %logger{50} - %msg%n"/>
+         traceId 无请求时为空、userId 网关侧不承载（由下游服务写入）故回退 unknown，均属正常。 -->
+    <property name="LOG_PATTERN" value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{businessType:-${APP_NAME}}] [%X{env:-${APP_ENV}}] [%X{traceId}] [%X{userId:-unknown}] %logger{50} - %msg%n"/>
 
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>

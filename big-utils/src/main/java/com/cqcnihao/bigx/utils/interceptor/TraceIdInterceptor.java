@@ -15,7 +15,9 @@ import jakarta.servlet.http.HttpServletResponse;
  * <ul>
  *   <li>{@code traceId}：链路标识，优先取 {@code X-Trace-Id} 请求头实现跨服务串联；</li>
  *   <li>{@code businessType}：服务名（spring.application.name），用于按服务维度检索；</li>
- *   <li>{@code env}：环境标识（spring.profiles.active），用于按环境维度检索。</li>
+ *   <li>{@code env}：环境标识（spring.profiles.active），用于按环境维度检索；</li>
+ *   <li>{@code userId}：当前登录用户 ID，取网关鉴权后注入的 {@code X-User-Id} 请求头，
+ *       用于按用户维度检索（Hera 自定义字段 userId 也从此 MDC key 取值）。</li>
  * </ul>
  * 日志 pattern 用 {@code %X{traceId}} / {@code %X{businessType}} / {@code %X{env}} 输出这些字段。
  *
@@ -34,7 +36,9 @@ public class TraceIdInterceptor implements HandlerInterceptor {
     public static final String TRACE_ID_KEY = "traceId";
     public static final String BUSINESS_TYPE_KEY = "businessType";
     public static final String ENV_KEY = "env";
+    public static final String USER_ID_KEY = "userId";
     public static final String TRACE_ID_HEADER = "X-Trace-Id";
+    public static final String USER_ID_HEADER = "X-User-Id";
 
     private String applicationName = "unknown";
 
@@ -69,6 +73,10 @@ public class TraceIdInterceptor implements HandlerInterceptor {
         MDC.put(TRACE_ID_KEY, traceId);
         MDC.put(BUSINESS_TYPE_KEY, applicationName);
         MDC.put(ENV_KEY, profile);
+        // userId 取网关鉴权过滤器（SaTokenAuthGlobalFilter）注入的 X-User-Id；
+        // 直连/白名单请求无此头时回退 unknown，保证 MDC key 始终有值。
+        String userId = request.getHeader(USER_ID_HEADER);
+        MDC.put(USER_ID_KEY, (userId == null || userId.isEmpty()) ? "unknown" : userId);
 
         // 放入响应头返回给客户端
         response.setHeader(TRACE_ID_HEADER, traceId);
@@ -86,6 +94,7 @@ public class TraceIdInterceptor implements HandlerInterceptor {
         MDC.remove(TRACE_ID_KEY);
         MDC.remove(BUSINESS_TYPE_KEY);
         MDC.remove(ENV_KEY);
+        MDC.remove(USER_ID_KEY);
 
         log.debug("请求完成: {} {}, Status: {}",
                 request.getMethod(), request.getRequestURI(), response.getStatus());

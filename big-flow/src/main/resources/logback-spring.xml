@@ -5,13 +5,16 @@
     <property name="LOG_PATH" value="logs/big-flow"/>
 
     <!-- Hera/集中日志平台结构化字段：服务/环境/链路。
-         springProperty 从 Spring Environment 读取，供无 MDC 线程（启动/定时任务）回退使用。 -->
+         springProperty 从 Spring Environment 读取，供无 MDC 线程（启动/定时任务）回退使用。
+         APP_ENV 回退值必须与 WebMvcConfig 的 @Value("${spring.profiles.active:dev}") 及公共 pattern 的
+         ${spring.profiles.active:dev} 保持一致（用 dev），否则同一模块启动日志为 default、请求日志为 dev，
+         Hera 按 env 检索时会把同一环境拆成两组。 -->
     <springProperty scope="context" name="APP_NAME" source="spring.application.name" defaultValue="unknown"/>
-    <springProperty scope="context" name="APP_ENV" source="spring.profiles.active" defaultValue="default"/>
+    <springProperty scope="context" name="APP_ENV" source="spring.profiles.active" defaultValue="dev"/>
 
     <!-- %X{key:-default}：请求线程有 MDC 用 MDC；启动/定时等无 MDC 线程回退到 springProperty，
-         使启动日志也带服务名/环境。traceId 无请求时为空属正常。 -->
-    <property name="LOG_PATTERN" value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{businessType:-${APP_NAME}}] [%X{env:-${APP_ENV}}] [%X{traceId}] %logger{50} - %msg%n"/>
+         使启动日志也带服务名/环境。traceId 无请求时为空、userId 无请求时回退 unknown，均属正常。 -->
+    <property name="LOG_PATTERN" value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{businessType:-${APP_NAME}}] [%X{env:-${APP_ENV}}] [%X{traceId}] [%X{userId:-unknown}] %logger{50} - %msg%n"/>
 
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
