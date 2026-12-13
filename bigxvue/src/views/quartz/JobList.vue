@@ -85,8 +85,12 @@
           <div class="form-tip">示例：demoTaskBean#helloWorld() 或 demoTaskBean#ping("test", 5)</div>
         </el-form-item>
         <el-form-item label="Cron表达式" required>
-          <el-input v-model="formData.cronExpression" placeholder="如：0 0/5 * * * ?" />
-          <div class="form-tip">常见：0/10 每10秒 | 0 0/5 每5分 | 0 0 0 每天0点</div>
+          <el-input v-model="formData.cronExpression" placeholder="如：0 0/5 * * * ?">
+            <template #append>
+              <el-button @click="openCronEditor">选择模式</el-button>
+            </template>
+          </el-input>
+          <div class="form-tip">可手动输入，或点“选择模式”用可视化方式生成</div>
         </el-form-item>
         <el-form-item label="错失策略">
           <el-select v-model="formData.misfirePolicy" style="width: 100%">
@@ -113,6 +117,8 @@
         <el-button type="primary" :loading="submitting" @click="handleSubmit">提交</el-button>
       </template>
     </el-dialog>
+
+    <CronEditor v-model="cronEditorVisible" :cron="formData.cronExpression" @confirm="onCronConfirm" />
   </el-card>
 </template>
 
@@ -120,6 +126,7 @@
 import { ref, onMounted } from 'vue'
 import { Plus, Search, Refresh, Edit, Delete } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
+import CronEditor from '@/components/CronEditor.vue'
 import { getJobPage, createJob, updateJob, deleteJob, pauseJob, resumeJob, triggerJob } from '@/api/quartz'
 
 const authStore = useAuthStore()
@@ -131,6 +138,7 @@ const queryForm = ref({ current: 1, size: 10, name: '', status: null })
 const dialogVisible = ref(false)
 const isEdit = ref(false)
 const submitting = ref(false)
+const cronEditorVisible = ref(false)
 const formData = ref({
   id: null, jobName: '', jobGroup: 'DEFAULT', invokeTarget: '',
   cronExpression: '', misfirePolicy: '立即执行一次', concurrent: 0,
@@ -153,6 +161,14 @@ async function loadData() {
 function resetQuery() {
   queryForm.value = { current: 1, size: 10, name: '', status: null }
   loadData()
+}
+
+function openCronEditor() {
+  cronEditorVisible.value = true
+}
+
+function onCronConfirm(cron) {
+  formData.value.cronExpression = cron
 }
 
 function openDialog(row) {
