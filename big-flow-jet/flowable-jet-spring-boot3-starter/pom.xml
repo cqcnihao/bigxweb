@@ -29,7 +29,6 @@
         <dependency>
             <groupId>org.springframework.kafka</groupId>
             <artifactId>spring-kafka</artifactId>
-            <version>${spring-kafka-jet.version}</version>
             <scope>provided</scope>
         </dependency>
         <dependency>

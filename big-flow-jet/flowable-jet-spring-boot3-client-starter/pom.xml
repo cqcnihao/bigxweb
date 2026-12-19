@@ -29,7 +29,6 @@
         <dependency>
             <groupId>org.springframework.kafka</groupId>
             <artifactId>spring-kafka</artifactId>
-            <version>${spring-kafka-jet.version}</version>
             <scope>provided</scope>
         </dependency>
         <!-- 可选：仅在类路径存在 OpenFeign 时提供六段签名拦截器（@ConditionalOnClass 守卫） -->
