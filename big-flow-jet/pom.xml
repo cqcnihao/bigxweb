@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.cqcnihao.bigx</groupId>
+        <artifactId>root</artifactId>
+        <version>1.4.8-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>big-flow-jet</artifactId>
+    <packaging>pom</packaging>
+    <name>big-flow-jet</name>
+    <description>Flowable 7 审批流程业务封装：服务端 starter + 客户端 starter + 前端</description>
+
+    <properties>
+        <!-- 技术栈基线：Java 17 / Spring Boot 3.4.2 / Flowable 7.1.0 / MySQL 8.0 -->
+        <java.version>17</java.version>
+        <maven.compiler.release>17</maven.compiler.release>
+        <spring-boot.version>3.4.2</spring-boot.version>
+        <!-- 以下两个 starter/processor 的 3.4.2 未在本地仓库缓存，取同线最近可用版本 -->
+        <spring-boot-jdbc-starter.version>3.4.5</spring-boot-jdbc-starter.version>
+        <spring-boot-config-processor.version>3.4.0</spring-boot-config-processor.version>
+        <flowable-jet.version>7.1.0</flowable-jet.version>
+        <!-- Boot 3.4.2 默认 3.3.2；本地缓存 3.3.12，保持同一 3.3.x 线 -->
+        <spring-kafka-jet.version>3.3.12</spring-kafka-jet.version>
+        <!-- Boot 3.4.2 默认 3.8.1 未缓存；用本地已有的 3.7.1，兼容 spring-kafka 3.3.x -->
+        <kafka.version>3.7.1</kafka.version>
+    </properties>
+
+    <!-- 根 parent 是 Boot 4.1.2；此处显式覆盖为上游 Boot 3.4.2 依赖管理 -->
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <!-- 根 parent 是 Boot 4.1.2 且先导入其 BOM；子模块导入的 3.4.2 BOM 不会覆盖同名管理项，
+                 因此这里把实际用到的 Boot artifact 全部显式钉到 3.4.2，避免 4.x/3.x 混用
+                 （典型故障：4.x starter 引用 org.springframework.boot.thread.Threading，3.4.2 core 里没有该类）。 -->
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot</artifactId>
+                <version>${spring-boot.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-autoconfigure</artifactId>
+                <version>${spring-boot.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-starter</artifactId>
+                <version>${spring-boot.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-starter-logging</artifactId>
+                <version>${spring-boot.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-starter-jdbc</artifactId>
+                <version>${spring-boot-jdbc-starter.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-starter-web</artifactId>
+                <version>${spring-boot.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-starter-json</artifactId>
+                <version>${spring-boot.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-starter-tomcat</artifactId>
+                <version>${spring-boot.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-configuration-processor</artifactId>
+                <version>${spring-boot-config-processor.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <modules>
+        <module>flowable-jet-common</module>
+        <module>flowable-jet-core</module>
+        <module>flowable-jet-spring-boot3-starter</module>
+        <module>flowable-jet-spring-boot3-client-starter</module>
+        <module>flowable-jet-test</module>
+        <module>flowable-jet-test-client</module>
+    </modules>
+</project>

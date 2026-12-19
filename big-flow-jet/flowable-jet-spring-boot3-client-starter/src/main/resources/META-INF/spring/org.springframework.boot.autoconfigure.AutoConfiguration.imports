@@ -1,0 +1,3 @@
+com.cqcnihao.bigx.flowjet.client.FlowJetClientAutoConfiguration
+com.cqcnihao.bigx.flowjet.client.JetClientReceiverConfiguration
+com.cqcnihao.bigx.flowjet.client.JetSignAutoConfiguration

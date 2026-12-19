@@ -1,0 +1,28 @@
+server:
+  port: 9770
+
+spring:
+  application:
+    name: flowable-jet-test-client
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/flowable_jet_client?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: root
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+flowable-jet:
+  client:
+    enabled: true
+    # HTTP 模式：实现 JetApprovalStatusHandler
+    event-type: default
+    event-path: /flow-jet/client/events
+    hmac-enabled: false
+    # Kafka 模式：实现 FlowBillService
+    # event-type: kafka
+    # topic: flow_jet_msg
+    # consumer-group: flowable-jet-client
+    # event-dead-enabled: true
+
+logging:
+  level:
+    com.cqcnihao.bigx.flowjet: INFO

@@ -1,0 +1,37 @@
+server:
+  port: 9040
+
+spring:
+  application:
+    name: flowable-jet-test
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/flowable_jet?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: root
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+# Flowable 引擎表随应用自动建（首次启动需数据库 DDL 权限）
+flowable:
+  # ACT_*/FLW_* 已用 Flowable 7.1.0 官方脚本预建；true 仅做版本校验，不再触发空库 upgrade。
+  database-schema-update: true
+  async-executor-activate: false
+  process-definition-cache-limit: 100
+
+flowable-jet:
+  enabled: true
+  # 演示默认关掉鉴权，便于直接用 curl / 前端联调
+  identity-header-enabled: false
+  data-scope-enabled: false
+  hmac-enabled: false
+  # HTTP outbox 投递目标（业务端 9770）
+  event-type: default
+  client-base-url: http://127.0.0.1:9770
+  client-event-path: /flow-jet/client/events
+  max-attempts: 5
+  retry-base-millis: 1000
+  retry-max-millis: 60000
+  # Kafka 模式：event-type: kafka，topic: flow_jet_msg
+
+logging:
+  level:
+    com.cqcnihao.bigx.flowjet: INFO
