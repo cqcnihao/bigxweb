@@ -52,6 +52,179 @@
 | `flowable-jet-test-client` | 9770 | 业务端示例应用（实现 `JetApprovalStatusHandler` / `FlowBillService`） |
 | `flowable-jet-web` | 5300 | Vue 3 + Element Plus + bpmn-js 前端 |
 
+## 代码层面深入分析
+
+### 体量
+
+81 个生产 Java 文件，5504 行，一个人维护无压力。
+
+| 模块 | 文件 | 代码行 | 定位 |
+|---|---|---|---|
+| `flowable-jet-common` | 12 | 283 | DTO / 异常 / 工具 / SPI 接口 |
+| `flowable-jet-core` | 13 | 1595 | 核心业务服务（Dao + 5 Service + 5 SPI） |
+| `flowable-jet-server-starter` | 37 | 3045 | 自动装配 + 42 REST 接口 + 安全过滤器 + Outbox |
+| `flowable-jet-client-starter` | 13 | 467 | 事件接收 + 幂等 + 死信 |
+| 示例应用 × 2 | 6 | 114 | 空壳 Demo |
+
+### 分层架构
+
+```
+┌────────────────────────────────────────────────────────────┐
+│                 Flowable Jet Server Starter                 │
+│  FlowJetAutoConfiguration (唯一装配入口)                      │
+│                                                             │
+│  ┌─ Controller 层 (REST API, 8 个, 42 路由) ──────────┐    │
+│  │ JetTaskController     JetProcessController            │    │
+│  │ JetModelController    JetEventAdminController         │    │
+│  │ JetDefApiController   JetTaskApiController            │    │
+│  │ JetConfigApiController JetGroupApiController          │    │
+│  └──────────────────────────────────────────────────────┘    │
+│                         │ 调用                               │
+│  ┌─ Server Service 层（业务编排） ──────────────────────┐    │
+│  │ JetApprovalService ← 审批核心（通过/驳回/转办/加签/打回） │
+│  │ JetProcessService   ← 发起/撤回/轨迹                    │    │
+│  │ JetModelService     ← 模型/绑定/表单                    │    │
+│  └──────────────────────────────────────────────────────┘    │
+│                         │ 依赖                               │
+│  ┌─ Core 层（不依赖 Spring Boot） ──────────────────────┐    │
+│  │ JetFlowTaskService   JetFlowModelService              │    │
+│  │ JetFlowConfigService JetWorkGroupService              │    │
+│  │ JetBizDao  (原生 JdbcTemplate 封装)                    │    │
+│  └──────────────────────────────────────────────────────┘    │
+│                                                             │
+│  ┌─ 事件系统 ───────────────────────────────────────────┐    │
+│  │ JetOutboxStore          本地消息表（119 行）           │    │
+│  │ JetEventDispatcher      定时投递 + 指数退避（117 行）  │    │
+│  │ 3 种 FlowMessageSender:                               │    │
+│  │   default → JetApplicationEventMessageSender           │    │
+│  │   kafka   → JetKafkaEventMessageSender                │    │
+│  │   feign   → JetFeignEventMessageSender                │    │
+│  │ JetOutboxBridgeListener   进程内事件 → outbox 桥接     │    │
+│  └──────────────────────────────────────────────────────┘    │
+│                                                             │
+│  ┌─ 安全过滤器链（按 Order 执行） ───────────────────────┐   │
+│  │ Order 4  JetSignFilter        六段式 HMAC 签名校验      │   │
+│  │ Order 5  JetHmacFilter        双段式 HMAC 签名校验      │   │
+│  │ Order 10 JetIdentityFilter    从 X-User-* 头解析用户    │   │
+│  │ Order 11 JetSupplierUserFilter 从 Supplier<FlowUser>   │   │
+│  └──────────────────────────────────────────────────────┘   │
+│                  全部匹配 /flow-jet/* 和 /flow_jet/*          │
+└────────────────────────────────────────────────────────────┘
+                         │ 事件投递
+                         ▼
+┌────────────────────────────────────────────────────────────┐
+│              Flowable Jet Client Starter                    │
+│  FlowJetClientAutoConfiguration（17 行，唯一入口）            │
+│                                                             │
+│  JetEventReceiverController   ← HTTP 接收入口                │
+│  JetReceivedEventStore        ← 幂等表（防重复消费）          │
+│  JetApprovalStatusHandler     ← 业务方实现（SPI）            │
+│  JetKafkaProcessEventReceiver + JetDeadLetterStore           │
+│  JetSignInterceptor           ← Feign 拦截器（自动签名）     │
+└────────────────────────────────────────────────────────────┘
+```
+
+### 核心设计亮点
+
+#### 审批动作的边界防守（JetApprovalService）
+
+每个审批方法开头都有 2-3 个 assert，把非法请求挡在服务层：
+
+| 方法 | 关键防守 |
+|---|---|
+| `approve` / `reject` | `assertCanHandle`（当前用户是否有权）+ `assertNoPendingPreSign`（加签未回签禁止操作）+ 网关布尔变量注入（`${approved == true}` 条件也能正确路由） |
+| `reject` | 智能判断 BPMN 有无驳回分支：有分支时 `complete` 后引擎已结束实例，不再盲目 `deleteProcessInstance` |
+| `transfer` | 目标人不能等于原办理人 + 重查 Task 让事件带新 assignee |
+| `addPreApprover` | 未认领任务先要求认领（无 assignee 则无 owner，回签会丢办理人）；先 `setOwner` 再 `delegateTask`（防转办后回签给错人）；打 `jet.preSignPending=true` 锁 |
+| `rollbackToNode` | 三层校验：① 目标节点必须是 BPMN 中的 `UserTask`；② 不能是当前活动节点；③ 必须是历史已办结节点（防跳到未来节点）；并行分支直接拒绝 |
+
+#### Outbox 模式保证最终一致性
+
+```
+业务事务内:  INSERT IGNORE INTO jet_event_outbox ... （与业务同一事务提交）
+                  │
+                  ▼ 定时器每 1s 扫描
+         JetEventDispatcher.dispatch()
+                  │
+                  ├─ poll(): 原子 UPDATE status='CLAIMING' WHERE status IN ('PENDING','FAILED')
+                  │          （防多实例重复投递；进程崩溃 60s 超时自动回收）
+                  ├─ deliver(): HTTP POST + HMAC 签名
+                  │     ├─ 2xx → store.success() → SENT
+                  │     └─ 失败 → store.failed() → 指数退避 1s→2s→4s→...→60s
+                  └─ attempts >= maxAttempts → store.dead() → DEAD（人工补偿 retry）
+```
+
+- **防重复投递**：`INSERT IGNORE` + `event_id` 唯一索引
+- **防多实例抢同一条**：`poll()` 用条件 UPDATE 原子领取，`affected > 0` 才纳入
+- **全程可补偿**：`JetOutboxStore.retry(id)` 把 FAILED/DEAD 重置为 PENDING，attempts 归零
+
+#### 三种事件通道的条件装配
+
+```java
+// kafka 通道
+@ConditionalOnProperty(prefix = "flowable-jet", name = "event-type", havingValue = "kafka")
+public FlowMessageSender kafkaMessageSender(...)
+
+// feign 通道（需 classpath 有 BizFlowFeign）
+@ConditionalOnClass(name = "...BizFlowFeign")
+@ConditionalOnProperty(prefix = "flowable-jet", name = "event-type", havingValue = "feign")
+public FlowMessageSender feignEventMessageSender(...)
+
+// default 通道（进程内 ApplicationEvent → OutboxBridgeListener → outbox → HTTP 定时投递）
+@ConditionalOnExpression("'${flowable-jet.event-type:default}' != 'kafka' and ...")
+public FlowMessageSender applicationEventMessageSender(...)
+```
+
+未知 `event-type` 值在 `JetProperties.setEventType()` 里退化为 `default`，防止三个条件 Bean 全部不匹配导致启动失败。
+
+#### SPI 扩展点（全部 optional）
+
+| SPI | 所在层 | 用途 |
+|---|---|---|
+| `UserFindProvider` | core | 根据 userId 查用户详情（分组服务依赖） |
+| `AppSecretProvider` | core | 六段式签名的 appId → secret 查询 |
+| `FlowIdGenerator` | core | ID 生成策略（默认 `UUID.randomUUID()`） |
+| `FlowBillService` | core | 查业务单（事件路由到具体业务） |
+| `ApprovalStatusNotify` | core | 审批状态变化回调 |
+| `Supplier<FlowUser>` | server Filter | 当前用户提供者（优先级最高，覆盖 IdentityFilter） |
+
+### 安全过滤器执行链
+
+```
+请求进入 /flow-jet/*
+    │
+    ▼
+Order 4   JetSignFilter        六段式 HMAC (appId + timestamp + nonce + METHOD + path + body)
+                                sign-enabled=false 时跳过；非签名头请求跳过（给登录态留通道）
+    │
+    ▼
+Order 5   JetHmacFilter        双段式 HMAC (timestamp + body)
+                                hmac-enabled=false 时跳过
+    │
+    ▼
+Order 10  JetIdentityFilter    从 X-User-Id / X-User-Name / X-User-Roles 头解析
+                                identity-header-enabled=false 时跳过
+                                → 存入 FlowUserContext
+    │
+    ▼
+Order 11  JetSupplierUserFilter 业务方注册了 Supplier<FlowUser> Bean 则覆盖上面结果
+```
+
+### 潜在改进
+
+| # | 类型 | 说明 |
+|---|---|---|
+| 1 | 命名不统一 | core 层 `JetFlowTaskService`，server 层 `JetApprovalService` / `JetProcessService` / `JetModelService`，前缀 `JetFlowXxx` vs `JetXxx` 易混淆 |
+| 2 | 无测试 | 81 个生产文件，0 个单元测试 |
+| 3 | Dispatcher HTTP 客户端 | `JetEventDispatcher` 用 Java 11 `HttpClient`，可考虑切 RestClient（Java 21）获得更好的超时/重试语义 |
+| 4 | deprecation | 编译时 `JetSignFilter` 有过时 API 警告 |
+| 5 | `tmp/` 未 gitignore | `QueryRollback` / `CleanupDb` / `InspectDb` 等临时工具文件未纳入 |
+| 6 | client-starter 极简 | 467 行够用但简单，未来若需更多消费策略（批量、顺序、重试分类）需要扩展 |
+
+### 代码风格
+
+直白、务实、零花活。没有 Lombok 泛滥（`@Slf4j` 够用）、没有过度抽象、Service 全构造器注入、DAO 用原生 JdbcTemplate 封装、条件装配全显式注解、错误处理就是 `throw new JetException(code, msg)`。对维护者友好，**边界防守统一收敛在 Service 层开头**。
+
 ## 数据库
 
 ### 表清单（12 张）
